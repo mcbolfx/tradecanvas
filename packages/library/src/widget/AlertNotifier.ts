@@ -1,27 +1,27 @@
 export interface AlertNotifyOptions {
-  /** Play a sound on trigger. `true` = built-in beep, string = audio URL. Default `false`. */
+  /** Play a repeating built-in alert tone, or play the supplied audio URL. Default false. */
   sound?: boolean | string;
-  /** Show a desktop notification (requests permission on first use). Default `false`. */
+  /** Show a desktop notification (requests permission on first use). Default false. */
   desktop?: boolean;
-  /** Title for desktop notifications. Default `'Price alert'`. */
+  /** Title for desktop notifications. Default 'Price alert'. */
   title?: string;
 }
 
-/** True when the Notification API is present and not denied. */
 export function canRequestNotifications(): boolean {
   return typeof Notification !== 'undefined' && Notification.permission !== 'denied';
 }
 
-/**
- * Plays a sound and/or raises a desktop notification when a price alert fires.
- * Browser-API heavy by nature — every entry point is guarded so it degrades to
- * a no-op in SSR, unsupported browsers, or when permission is denied.
- */
+/** Plays a 10-second repeating alert tone with an always-available stop control. */
 export class AlertNotifier {
   private options: AlertNotifyOptions;
   private audioCtx: AudioContext | null = null;
   private audioEl: HTMLAudioElement | null = null;
   private permissionAsked = false;
+  private ringInterval: ReturnType<typeof setInterval> | null = null;
+  private ringTimeout: ReturnType<typeof setTimeout> | null = null;
+  private stopButton: HTMLButtonElement | null = null;
+  private unlockHandler: (() => void) | null = null;
+  private ringing = false;
 
   constructor(options: AlertNotifyOptions = {}) {
     this.options = options;
@@ -33,61 +33,116 @@ export class AlertNotifier {
         this.audioEl = null;
       }
     }
-    // Request notification permission up front so the first alert isn't silent.
     if (options.desktop) this.ensurePermission();
+    if (typeof window !== 'undefined') {
+      this.unlockHandler = () => {
+        void this.getAudioContext()?.resume().catch(() => {});
+        window.removeEventListener('pointerdown', this.unlockHandler!);
+        window.removeEventListener('keydown', this.unlockHandler!);
+        this.unlockHandler = null;
+      };
+      window.addEventListener('pointerdown', this.unlockHandler, { once: true });
+      window.addEventListener('keydown', this.unlockHandler, { once: true });
+    }
   }
 
   setOptions(options: AlertNotifyOptions): void {
     this.options = { ...this.options, ...options };
   }
 
-  /** Fire the configured notifications for a triggered alert. */
   notify(message: string): void {
     if (this.options.sound) this.playSound();
     if (this.options.desktop) this.showDesktop(message);
   }
 
-  private playSound(): void {
+  /** Stop the current alert before its automatic 10-second timeout. */
+  stopSound(): void {
+    this.ringing = false;
+    if (this.ringInterval) clearInterval(this.ringInterval);
+    if (this.ringTimeout) clearTimeout(this.ringTimeout);
+    this.ringInterval = null;
+    this.ringTimeout = null;
     if (this.audioEl) {
+      this.audioEl.pause();
       this.audioEl.currentTime = 0;
-      void this.audioEl.play().catch(() => {});
-      return;
     }
-    this.beep();
+    this.stopButton?.remove();
+    this.stopButton = null;
   }
 
-  /** A short two-tone beep via Web Audio — no asset required. */
-  private beep(): void {
+  private playSound(): void {
+    this.stopSound();
+    this.ringing = true;
+    if (this.audioEl) {
+      this.audioEl.loop = true;
+      void this.audioEl.play().catch(() => {});
+    } else {
+      this.beep();
+      this.ringInterval = setInterval(() => {
+        if (this.ringing) this.beep();
+      }, 650);
+    }
+    this.showStopControl();
+    this.ringTimeout = setTimeout(() => this.stopSound(), 10_000);
+  }
+
+  private getAudioContext(): AudioContext | null {
     try {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return;
+      if (!Ctx) return null;
       if (!this.audioCtx) this.audioCtx = new Ctx();
-      const ctx = this.audioCtx;
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  private beep(): void {
+    try {
+      const ctx = this.getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') void ctx.resume();
       const now = ctx.currentTime;
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.2, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
       gain.connect(ctx.destination);
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(880, now);
-      osc.frequency.setValueAtTime(1320, now + 0.16);
+      osc.frequency.setValueAtTime(1320, now + 0.18);
       osc.connect(gain);
       osc.start(now);
-      osc.stop(now + 0.36);
+      osc.stop(now + 0.43);
     } catch {
-      // Audio unavailable or blocked by autoplay policy — silent.
+      // Audio unavailable or blocked by browser policy.
     }
+  }
+
+  private showStopControl(): void {
+    if (typeof document === 'undefined') return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tcw-alert-sound-stop';
+    button.textContent = 'Stop alert sound';
+    button.setAttribute('aria-label', 'Stop alert sound');
+    Object.assign(button.style, {
+      position: 'fixed', right: '18px', bottom: '22px', zIndex: '2147483647',
+      padding: '11px 16px', border: '0', borderRadius: '999px',
+      background: '#d92d20', color: '#fff', font: '600 13px system-ui,sans-serif',
+      boxShadow: '0 5px 20px #0004', cursor: 'pointer'
+    });
+    button.addEventListener('click', () => this.stopSound());
+    document.body.appendChild(button);
+    this.stopButton = button;
   }
 
   private ensurePermission(): void {
     if (this.permissionAsked) return;
     this.permissionAsked = true;
     if (typeof Notification === 'undefined') return;
-    if (Notification.permission === 'default') {
-      void Notification.requestPermission().catch(() => {});
-    }
+    if (Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
   }
 
   private showDesktop(message: string): void {
@@ -99,16 +154,17 @@ export class AlertNotifier {
     try {
       new Notification(this.options.title ?? 'Price alert', { body: message });
     } catch {
-      // Some browsers throw if not invoked from a user gesture — ignore.
+      // Some browsers throw if not invoked from a user gesture.
     }
   }
 
   destroy(): void {
-    try {
-      void this.audioCtx?.close();
-    } catch {
-      // ignore
+    this.stopSound();
+    if (this.unlockHandler && typeof window !== 'undefined') {
+      window.removeEventListener('pointerdown', this.unlockHandler);
+      window.removeEventListener('keydown', this.unlockHandler);
     }
+    try { void this.audioCtx?.close(); } catch { /* ignore */ }
     this.audioCtx = null;
     this.audioEl = null;
   }
