@@ -68,11 +68,16 @@ export class WidgetFavoritesBar {
   private placed = false;
   private drag: { x: number; y: number; left: number; top: number; pointer: number | undefined } | null = null;
   private readonly observer: ResizeObserver | null = null;
+  private readonly portal: HTMLDivElement;
+  private readonly themeSource: HTMLElement;
+  private readonly themeObserver: MutationObserver | null;
 
   private readonly onMove = (e: MouseEvent) => {
     if (!this.drag || !this.samePointer(e)) return;
     this.moveTo(this.drag.left + e.clientX - this.drag.x, this.drag.top + e.clientY - this.drag.y);
   };
+  private readonly onViewportResize = () => this.place();
+
   private readonly onUp = (e: MouseEvent) => {
     if (!this.drag || !this.samePointer(e)) return;
     this.drag = null;
@@ -98,8 +103,20 @@ export class WidgetFavoritesBar {
     this.toolsEl = document.createElement('div');
     this.toolsEl.className = 'tcw-favorites-tools';
     el.append(grip, this.toolsEl);
-    host.appendChild(el);
     this.element = el;
+
+    // Keep the dock outside the chart's clipping and stacking contexts.
+    this.themeSource = host.closest<HTMLElement>('.tcw-root') ?? host;
+    this.portal = document.createElement('div');
+    this.portal.className = 'tcw-root tcw-portal';
+    this.copyTheme();
+    this.portal.appendChild(el);
+    document.body.appendChild(this.portal);
+    this.themeObserver = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => this.copyTheme())
+      : null;
+    this.themeObserver?.observe(this.themeSource, { attributes: true, attributeFilter: ['class', 'style', 'data-tcw-theme', 'data-tcw-narrow'] });
+    window.addEventListener('resize', this.onViewportResize);
 
     const kept = readKept();
     if (kept) {
@@ -155,7 +172,9 @@ export class WidgetFavoritesBar {
   destroy(): void {
     this.stopDrag();
     this.observer?.disconnect();
-    this.element.remove();
+    this.themeObserver?.disconnect();
+    window.removeEventListener('resize', this.onViewportResize);
+    this.portal.remove();
   }
 
   /** Shown when asked for, let and with a tool to show; placed on the chart. */
@@ -197,7 +216,21 @@ export class WidgetFavoritesBar {
     }
   }
 
-  /** Put it at (`left`, `top`) in viewport coordinates, px. */
+  /** Copy theme tokens and responsive state to the page-level portal. */
+  private copyTheme(): void {
+    const sourceStyle = window.getComputedStyle(this.themeSource);
+    for (let i = 0; i < sourceStyle.length; i++) {
+      const name = sourceStyle.item(i);
+      if (name.startsWith('--tcw-')) this.portal.style.setProperty(name, sourceStyle.getPropertyValue(name));
+    }
+    const theme = this.themeSource.getAttribute('data-tcw-theme');
+    if (theme) this.portal.setAttribute('data-tcw-theme', theme);
+    else this.portal.removeAttribute('data-tcw-theme');
+    if (this.themeSource.hasAttribute('data-tcw-narrow')) this.portal.setAttribute('data-tcw-narrow', '');
+    else this.portal.removeAttribute('data-tcw-narrow');
+  }
+
+  /** Put it at (left, top) in viewport coordinates, px. */
   private moveTo(left: number, top: number): void {
     this.left = Math.round(left);
     this.top = Math.round(top);
@@ -206,6 +239,7 @@ export class WidgetFavoritesBar {
 
   /** Draw at viewport coordinates. The bar can cross the chart boundary and sit anywhere on the page. */
   private place(): void {
+    this.copyTheme();
     const width = window.innerWidth;
     const height = window.innerHeight;
     const maxLeft = Math.max(0, width - this.element.offsetWidth);
