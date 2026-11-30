@@ -112,6 +112,8 @@ export class WidgetFavoritesBar {
     this.copyTheme();
     this.portal.appendChild(el);
     document.body.appendChild(this.portal);
+    // Keep native tool buttons mounted for Overdesk to proxy, but never render a second visible toolbar.
+    this.portal.style.setProperty('display', 'none', 'important');
     this.themeObserver = typeof MutationObserver !== 'undefined'
       ? new MutationObserver(() => this.copyTheme())
       : null;
