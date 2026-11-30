@@ -4211,8 +4211,9 @@
 /* The pinned drawing tools, floating over the chart where they were dragged to: a card as the selection's
    toolbar is, and under it, as under every menu. */
 .tcw-favorites-bar {
-  position: absolute;
-  z-index: 15;
+  /* A viewport-level floating toolbar: it can be dragged beyond the chart. */
+  position: fixed;
+  z-index: 10050;
   display: flex;
   align-items: center;
   gap: 2px;
