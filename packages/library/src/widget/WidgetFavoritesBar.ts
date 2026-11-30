@@ -61,7 +61,7 @@ export class WidgetFavoritesBar {
   /** Where it was put, kept as asked: drawn inside the chart, it comes back here when the chart has room again. */
   private left = EDGE_GAP;
   private top = EDGE_GAP;
-  /** Where it is drawn: where it was put, within the chart. */
+  /** Viewport coordinates: the bar floats above the page, not inside the chart. */
   private drawnLeft = EDGE_GAP;
   private drawnTop = EDGE_GAP;
   /** Where it was put: a default not yet centred until the chart has a size. */
@@ -165,7 +165,9 @@ export class WidgetFavoritesBar {
     if (!visible) return;
     if (!this.placed && this.host.clientWidth > 0) {
       // First shown: centred at the chart's top.
-      this.left = Math.round((this.host.clientWidth - this.element.offsetWidth) / 2);
+      const hostRect = this.host.getBoundingClientRect();
+      this.left = Math.round(hostRect.left + (this.host.clientWidth - this.element.offsetWidth) / 2);
+      this.top = Math.round(hostRect.top + EDGE_GAP);
       this.placed = true;
     }
     this.place();
@@ -195,22 +197,22 @@ export class WidgetFavoritesBar {
     }
   }
 
-  /** Put it at (`left`, `top`) in the chart, px: where it was asked to be. */
+  /** Put it at (`left`, `top`) in viewport coordinates, px. */
   private moveTo(left: number, top: number): void {
     this.left = Math.round(left);
     this.top = Math.round(top);
     this.place();
   }
 
-  /** Draw it where it was put, kept inside the chart where the chart has a size (and it shows, so it has one too). */
+  /** Draw at viewport coordinates. The bar can cross the chart boundary and sit anywhere on the page. */
   private place(): void {
-    const width = this.host.clientWidth;
-    const height = this.host.clientHeight;
-    const fits = !this.element.hidden;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
     const maxLeft = Math.max(0, width - this.element.offsetWidth);
     const maxTop = Math.max(0, height - this.element.offsetHeight);
-    this.drawnLeft = width > 0 && fits ? Math.min(maxLeft, Math.max(0, this.left)) : this.left;
-    this.drawnTop = height > 0 && fits ? Math.min(maxTop, Math.max(0, this.top)) : this.top;
+    this.drawnLeft = Math.min(maxLeft, Math.max(0, this.left));
+    this.drawnTop = Math.min(maxTop, Math.max(0, this.top));
+    this.element.style.position = 'fixed';
     this.element.style.left = `${this.drawnLeft}px`;
     this.element.style.top = `${this.drawnTop}px`;
   }
