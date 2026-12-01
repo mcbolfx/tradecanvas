@@ -123,6 +123,8 @@ export class InteractionManager {
   private touchStartPos: Point = { x: 0, y: 0 };
   /** The crosshair mode to restore after a one-finger touch gesture. */
   private touchCrosshairMode: 'normal' | 'magnet' | 'hidden' | null = null;
+  /** A long-press locks the mobile crosshair until the next chart tap. */
+  private touchCrosshairPinned = false;
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressed = false;
   /** A mouse press held still on the plot is told to the chart (`setHoldHandler`): the gesture that asks for the price popup. */
@@ -954,6 +956,22 @@ export class InteractionManager {
       if (!this.touchActive && !onChartSurface(e.target)) return;
       this.lastTouchAt = Date.now();
       this.invalidateRect();
+      if (e.touches.length === 1 && this.touchCrosshairPinned) {
+        // A tap anywhere on the chart releases the locked crosshair. Do not
+        // pass this tap into chart tools, trading actions, or pan handling.
+        if (e.cancelable) e.preventDefault();
+        this.touchCrosshairPinned = false;
+        if (!this.touchCrosshairPinned) {
+          this.crosshairHandler?.onPointerLeave();
+          restoreTouchCrosshairMode();
+        }
+        this.touchActive = false;
+        this.touchYielded = false;
+        this.lastTouchDist = 0;
+        this.taps.reset();
+        this.onOverlayDirty?.(true);
+        return;
+      }
       if (e.touches.length === 1) {
         const pos = this.getTouchPos(e.touches[0]);
         this.touchStartPos = pos;
@@ -987,6 +1005,7 @@ export class InteractionManager {
           this.longPressTimer = null;
           if (!this.touchActive || this.touchYielded) return;
           this.longPressed = true;
+          this.touchCrosshairPinned = true;
           this.touchDecided = true;
           this.touchFallthrough = false;
           this.crosshairHandler?.setMode('magnet');
@@ -1158,8 +1177,10 @@ export class InteractionManager {
         }
       }
       this.taps.reset();
-      this.crosshairHandler?.onPointerLeave();
-      restoreTouchCrosshairMode();
+      if (!this.touchCrosshairPinned) {
+        this.crosshairHandler?.onPointerLeave();
+        restoreTouchCrosshairMode();
+      }
       this.touchActive = false;
       this.touchYielded = false;
       this.lastTouchDist = 0;
