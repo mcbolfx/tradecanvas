@@ -127,6 +127,7 @@ export class InteractionManager {
   private touchCrosshairPinned = false;
   /** A new touch on a pinned crosshair either repositions it by dragging or clears it on a tap. */
   private touchCrosshairRegrabMoved = false;
+  private touchCrosshairRegrabbing = false;
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressed = false;
   /** A mouse press held still on the plot is told to the chart (`setHoldHandler`): the gesture that asks for the price popup. */
@@ -979,6 +980,7 @@ export class InteractionManager {
         const pos = this.getTouchPos(e.touches[0]);
         this.touchStartPos = pos;
         this.touchCrosshairRegrabMoved = false;
+        this.touchCrosshairRegrabbing = true;
         this.touchActive = true;
         this.touchYielded = false;
         this.touchDecided = true;
@@ -1167,8 +1169,7 @@ export class InteractionManager {
         const pos = lifted ? this.getTouchPos(lifted) : null;
         const pinched = this.lastTouchDist > 0;
         const tapped = !pinched && !this.longPressed && !this.touchYielded && this.downPos !== null && !this.downMoved;
-        const wasRegrabbingCrosshair = this.touchCrosshairRegrabMoved !== undefined &&
-          this.longPressed && this.touchCrosshairPinned;
+        const wasRegrabbingCrosshair = this.touchCrosshairRegrabbing;
         if (!this.touchYielded && !wasRegrabbingCrosshair) {
           if (pinched) {
             this.panHandler?.onPointerUp();
@@ -1189,6 +1190,7 @@ export class InteractionManager {
           restoreTouchCrosshairMode();
         }
         this.touchCrosshairRegrabMoved = false;
+        this.touchCrosshairRegrabbing = false;
         this.touchActive = false;
         this.touchYielded = false;
         this.lastTouchDist = 0;
