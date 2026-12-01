@@ -1086,6 +1086,22 @@ export class InteractionManager {
       if (!this.touchActive || this.touchYielded) return;
       if (e.touches.length === 1) {
         const pos = this.getTouchPos(e.touches[0]);
+
+        // After the long-press threshold, take over the native touch stream
+        // directly. Do not route this drag through generic pointer/tool/pan
+        // arbitration: it is exclusively crosshair movement until finger-up.
+        if (this.touchCrosshairPinned && this.longPressed) {
+          if (e.cancelable) e.preventDefault();
+          const rect = this.element.getBoundingClientRect();
+          const local = {
+            x: Math.max(0, Math.min(this.element.clientWidth, e.touches[0].clientX - rect.left)),
+            y: Math.max(0, Math.min(this.element.clientHeight, e.touches[0].clientY - rect.top)),
+          };
+          this.crosshairHandler?.onPointerMove(local);
+          this.onOverlayDirty?.(true);
+          return;
+        }
+
         if (this.lastTouchDist > 0) {
           // The finger left after a pinch pans (sideways only with `pageScroll`).
           if (e.cancelable) e.preventDefault();
