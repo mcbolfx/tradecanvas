@@ -1145,12 +1145,14 @@ export class InteractionManager {
         }
         if (tapped && pos && this.taps.tap(pos)) doubleAt(pos, TOUCH_REACH.line);
         else if (!tapped) this.taps.reset();
-        this.crosshairHandler?.onPointerLeave();
-        restoreTouchCrosshairMode();
+        if (!this.touchCrosshairPinned) {
+          this.crosshairHandler?.onPointerLeave();
+          restoreTouchCrosshairMode();
+        }
         this.touchActive = false;
         this.touchYielded = false;
         this.lastTouchDist = 0;
-        this.onOverlayDirty?.();
+        this.onOverlayDirty?.(true);
       } else if (e.touches.length === 1 && !this.touchYielded) {
         // Went from 2 fingers to 1: restart pan
         const pos = this.getTouchPos(e.touches[0]);
