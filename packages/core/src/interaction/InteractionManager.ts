@@ -695,6 +695,20 @@ export class InteractionManager {
         }
       }
 
+      // Once a mobile long-press has pinned the crosshair, subsequent finger
+      // movement belongs exclusively to crosshair inspection. Do not pan the
+      // chart or let drawings/trading tools consume the drag. Keep the pointer
+      // within the visible chart surface, including its axes and panes.
+      if (kind === 'touch' && this.touchCrosshairPinned && this.longPressed) {
+        const posOnSurface = {
+          x: Math.max(0, Math.min(this.element.clientWidth, pos.x)),
+          y: Math.max(0, Math.min(this.element.clientHeight, pos.y)),
+        };
+        this.crosshairHandler?.onPointerMove(posOnSurface);
+        this.onOverlayDirty?.(true);
+        return;
+      }
+
       // Axis drag in progress — owns the gesture exclusively.
       if (this.axisDragHandler?.isActive()) {
         this.axisDragHandler.move(pos);
