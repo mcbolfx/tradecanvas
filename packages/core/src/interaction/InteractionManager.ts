@@ -121,6 +121,8 @@ export class InteractionManager {
   private lastTouchMid: Point = { x: 0, y: 0 };
   private touchActive = false;
   private touchStartPos: Point = { x: 0, y: 0 };
+  /** The crosshair mode to restore after a one-finger touch gesture. */
+  private touchCrosshairMode: 'normal' | 'magnet' | 'hidden' | null = null;
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressed = false;
   /** A mouse press held still on the plot is told to the chart (`setHoldHandler`): the gesture that asks for the price popup. */
@@ -941,6 +943,12 @@ export class InteractionManager {
     // long press pins the tooltip. Two fingers pinch and pan. A gesture starts
     // on the chart surface; a second finger may then land anywhere (on the
     // legend, say) and still pinch.
+    const restoreTouchCrosshairMode = () => {
+      if (this.touchCrosshairMode === null) return;
+      this.crosshairHandler?.setMode(this.touchCrosshairMode);
+      this.touchCrosshairMode = null;
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       lastPressedChart = this.element;
       if (!this.touchActive && !onChartSurface(e.target)) return;
@@ -966,6 +974,11 @@ export class InteractionManager {
         }
         if (result !== 'pan') return;
 
+        // Keep the crosshair hidden during an ordinary touch or chart pan.
+        // TradeCanvas alone owns activation, finger tracking and release.
+        this.touchCrosshairMode = this.crosshairHandler?.getMode() ?? null;
+        this.crosshairHandler?.setMode('hidden');
+
         // Mobile long-press is reserved for crosshair inspection, not candle pinning.
         // Once the hold completes, claim the gesture so page-scroll arbitration cannot
         // steal subsequent movement; onTouchMove will then track the finger normally.
@@ -976,14 +989,17 @@ export class InteractionManager {
           this.longPressed = true;
           this.touchDecided = true;
           this.touchFallthrough = false;
+          this.crosshairHandler?.setMode('magnet');
           this.crosshairHandler?.onPointerMove(this.touchStartPos);
           this.onOverlayDirty?.(true);
         }, LONG_PRESS_MS);
         this.crosshairHandler?.onPointerMove(pos);
         this.onOverlayDirty?.(true);
       } else if (e.touches.length === 2) {
-        // Two fingers: whatever one finger started ends, and a pinch begins.
+        // Two fingers: end one-finger crosshair tracking before the pinch begins.
         this.clearLongPress();
+        this.crosshairHandler?.onPointerLeave();
+        restoreTouchCrosshairMode();
         if (this.touchActive && !this.touchYielded && this.lastTouchDist === 0) release(null, 'touch', true);
         if (!this.zoomHandler && !this.panHandler) {
           // Nothing to pinch: the page zooms.
@@ -1111,6 +1127,7 @@ export class InteractionManager {
         if (tapped && pos && this.taps.tap(pos)) doubleAt(pos, TOUCH_REACH.line);
         else if (!tapped) this.taps.reset();
         this.crosshairHandler?.onPointerLeave();
+        restoreTouchCrosshairMode();
         this.touchActive = false;
         this.touchYielded = false;
         this.lastTouchDist = 0;
@@ -1142,6 +1159,7 @@ export class InteractionManager {
       }
       this.taps.reset();
       this.crosshairHandler?.onPointerLeave();
+      restoreTouchCrosshairMode();
       this.touchActive = false;
       this.touchYielded = false;
       this.lastTouchDist = 0;
