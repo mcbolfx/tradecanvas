@@ -125,6 +125,8 @@ export class InteractionManager {
   private touchCrosshairMode: 'normal' | 'magnet' | 'hidden' | null = null;
   /** A long-press locks the mobile crosshair until the next chart tap. */
   private touchCrosshairPinned = false;
+  /** A new touch on a pinned crosshair either repositions it by dragging or clears it on a tap. */
+  private touchCrosshairRegrabMoved = false;
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressed = false;
   /** A mouse press held still on the plot is told to the chart (`setHoldHandler`): the gesture that asks for the price popup. */
@@ -971,19 +973,20 @@ export class InteractionManager {
       this.lastTouchAt = Date.now();
       this.invalidateRect();
       if (e.touches.length === 1 && this.touchCrosshairPinned) {
-        // A tap anywhere on the chart releases the locked crosshair. Do not
-        // pass this tap into chart tools, trading actions, or pan handling.
+        // Re-grab the pinned crosshair. A drag repositions it; a stationary
+        // tap still clears it. Keep this gesture out of chart tools and pan.
         if (e.cancelable) e.preventDefault();
-        this.touchCrosshairPinned = false;
-        if (!this.touchCrosshairPinned) {
-          this.crosshairHandler?.onPointerLeave();
-          restoreTouchCrosshairMode();
-        }
-        this.touchActive = false;
+        const pos = this.getTouchPos(e.touches[0]);
+        this.touchStartPos = pos;
+        this.touchCrosshairRegrabMoved = false;
+        this.touchActive = true;
         this.touchYielded = false;
+        this.touchDecided = true;
+        this.touchFallthrough = false;
+        this.touchStartPrevented = true;
+        this.longPressed = true;
         this.lastTouchDist = 0;
         this.taps.reset();
-        this.onOverlayDirty?.(true);
         return;
       }
       if (e.touches.length === 1) {
@@ -1092,6 +1095,7 @@ export class InteractionManager {
         // arbitration: it is exclusively crosshair movement until finger-up.
         if (this.touchCrosshairPinned && this.longPressed) {
           if (e.cancelable) e.preventDefault();
+          this.touchCrosshairRegrabMoved = true;
           const rect = this.element.getBoundingClientRect();
           const local = {
             x: Math.max(0, Math.min(this.element.clientWidth, e.touches[0].clientX - rect.left)),
@@ -1163,7 +1167,9 @@ export class InteractionManager {
         const pos = lifted ? this.getTouchPos(lifted) : null;
         const pinched = this.lastTouchDist > 0;
         const tapped = !pinched && !this.longPressed && !this.touchYielded && this.downPos !== null && !this.downMoved;
-        if (!this.touchYielded) {
+        const wasRegrabbingCrosshair = this.touchCrosshairRegrabMoved !== undefined &&
+          this.longPressed && this.touchCrosshairPinned;
+        if (!this.touchYielded && !wasRegrabbingCrosshair) {
           if (pinched) {
             this.panHandler?.onPointerUp();
           } else {
@@ -1175,10 +1181,14 @@ export class InteractionManager {
         }
         if (tapped && pos && this.taps.tap(pos)) doubleAt(pos, TOUCH_REACH.line);
         else if (!tapped) this.taps.reset();
+        if (wasRegrabbingCrosshair && !this.touchCrosshairRegrabMoved) {
+          this.touchCrosshairPinned = false;
+        }
         if (!this.touchCrosshairPinned) {
           this.crosshairHandler?.onPointerLeave();
           restoreTouchCrosshairMode();
         }
+        this.touchCrosshairRegrabMoved = false;
         this.touchActive = false;
         this.touchYielded = false;
         this.lastTouchDist = 0;
