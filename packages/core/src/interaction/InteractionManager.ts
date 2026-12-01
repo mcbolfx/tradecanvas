@@ -966,8 +966,19 @@ export class InteractionManager {
         }
         if (result !== 'pan') return;
 
-        // Mobile long-press is reserved for crosshair inspection.
-        // Keep Alt+click pinning available to mouse users, but never pin a candle from touch.
+        // Mobile long-press is reserved for crosshair inspection, not candle pinning.
+        // Once the hold completes, claim the gesture so page-scroll arbitration cannot
+        // steal subsequent movement; onTouchMove will then track the finger normally.
+        this.clearLongPress();
+        this.longPressTimer = setTimeout(() => {
+          this.longPressTimer = null;
+          if (!this.touchActive || this.touchYielded) return;
+          this.longPressed = true;
+          this.touchDecided = true;
+          this.touchFallthrough = false;
+          this.crosshairHandler?.onPointerMove(this.touchStartPos);
+          this.onOverlayDirty?.(true);
+        }, LONG_PRESS_MS);
         this.crosshairHandler?.onPointerMove(pos);
         this.onOverlayDirty?.(true);
       } else if (e.touches.length === 2) {
