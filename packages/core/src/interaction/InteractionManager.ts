@@ -966,22 +966,8 @@ export class InteractionManager {
         }
         if (result !== 'pan') return;
 
-        // Long-press to pin the OHLC tooltip — mobile equivalent of Alt+click.
-        // Cancelled by movement > threshold or by a second finger landing.
-        if (this.onAltClick) {
-          this.clearLongPress();
-          this.longPressTimer = setTimeout(() => {
-            this.longPressTimer = null;
-            this.longPressed = true;
-            this.pressForClick = false;
-            this.onAltClick?.(pos);
-            // Stop the pan gesture that started under the press so it doesn't
-            // suddenly jolt the chart when the user lifts their finger.
-            this.panHandler?.onPointerUp();
-            this.panHandler?.cancelMomentum();
-            this.onOverlayDirty?.(true);
-          }, LONG_PRESS_MS);
-        }
+        // Mobile long-press is reserved for crosshair inspection.
+        // Keep Alt+click pinning available to mouse users, but never pin a candle from touch.
         this.crosshairHandler?.onPointerMove(pos);
         this.onOverlayDirty?.(true);
       } else if (e.touches.length === 2) {
