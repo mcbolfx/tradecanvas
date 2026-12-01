@@ -974,10 +974,27 @@ export class InteractionManager {
       this.lastTouchAt = Date.now();
       this.invalidateRect();
       if (e.touches.length === 1 && this.touchCrosshairPinned) {
-        // Re-grab the pinned crosshair. A drag repositions it; a stationary
-        // tap still clears it. Keep this gesture out of chart tools and pan.
+        // Only the intersection itself can be picked up for repositioning.
+        // A touch elsewhere dismisses the locked crosshair and must not move it.
         if (e.cancelable) e.preventDefault();
         const pos = this.getTouchPos(e.touches[0]);
+        const pinnedPos = this.crosshairHandler?.getPosition() ?? null;
+        const grabRadius = 28;
+        const canGrab = pinnedPos !== null &&
+          Math.hypot(pos.x - pinnedPos.x, pos.y - pinnedPos.y) <= grabRadius;
+        if (!canGrab) {
+          this.touchCrosshairPinned = false;
+          this.crosshairHandler?.onPointerLeave();
+          restoreTouchCrosshairMode();
+          this.touchActive = false;
+          this.touchYielded = false;
+          this.touchCrosshairRegrabMoved = false;
+          this.touchCrosshairRegrabbing = false;
+          this.lastTouchDist = 0;
+          this.taps.reset();
+          this.onOverlayDirty?.(true);
+          return;
+        }
         this.touchStartPos = pos;
         this.touchCrosshairRegrabMoved = false;
         this.touchCrosshairRegrabbing = true;
