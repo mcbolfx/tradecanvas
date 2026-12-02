@@ -79,6 +79,7 @@ function leadMark(entry: MenuItem): string {
   if (entry.radio) return entry.checked ? '<span class="tcw-context-icon tcw-context-dot"></span>' : blank;
   // A switch that is off shows its icon, as an action does.
   if (entry.checked) return createIcon('check', 14);
+  if (entry.icon === 'switch-camera') return '<svg class="tcw-switch-camera-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg>';
   return (entry.icon && createIcon(entry.icon, 14)) || blank;
 }
 
