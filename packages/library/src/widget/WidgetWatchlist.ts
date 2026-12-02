@@ -139,6 +139,38 @@ export class WidgetWatchlist {
     this.menuEl.setAttribute('role', 'menu');
     this.menuEl.hidden = true;
 
+    // Phone list picker: a bottom sheet with the same grab gesture as the More menu.
+    const sheetHandle = document.createElement('div');
+    sheetHandle.className = 'tcw-sheet-handle tcw-watchlist-sheet-handle';
+    sheetHandle.setAttribute('aria-hidden', 'true');
+    let startY = 0;
+    let deltaY = 0;
+    sheetHandle.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 640px)').matches) return;
+      startY = event.clientY;
+      deltaY = 0;
+      sheetHandle.setPointerCapture(event.pointerId);
+      this.menuEl.classList.add('tcw-sheet-dragging');
+    });
+    sheetHandle.addEventListener('pointermove', (event) => {
+      if (!sheetHandle.hasPointerCapture(event.pointerId)) return;
+      deltaY = event.clientY - startY;
+      this.menuEl.style.setProperty('--tcw-sheet-drag-y', `${Math.max(-180, Math.min(260, deltaY))}px`);
+    });
+    const finishSheetDrag = (event: PointerEvent) => {
+      if (!sheetHandle.hasPointerCapture(event.pointerId)) return;
+      sheetHandle.releasePointerCapture(event.pointerId);
+      this.menuEl.classList.remove('tcw-sheet-dragging');
+      this.menuEl.style.removeProperty('--tcw-sheet-drag-y');
+      if (deltaY > 90) this.closeMenu();
+      else if (deltaY < -45) this.menuEl.classList.add('tcw-sheet-expanded');
+      else if (deltaY > 35) this.menuEl.classList.remove('tcw-sheet-expanded');
+      deltaY = 0;
+    };
+    sheetHandle.addEventListener('pointerup', finishSheetDrag);
+    sheetHandle.addEventListener('pointercancel', finishSheetDrag);
+    this.menuEl.appendChild(sheetHandle);
+
     this.headerEl.append(this.nameBtn, addBtn, closeBtn, this.menuEl);
     this.el.appendChild(this.headerEl);
 
@@ -440,6 +472,8 @@ export class WidgetWatchlist {
 
   private closeMenu(): void {
     this.menuEl.hidden = true;
+    this.menuEl.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.menuEl.style.removeProperty('--tcw-sheet-drag-y');
     this.nameBtn.setAttribute('aria-expanded', 'false');
     document.removeEventListener('mousedown', this.onOutside);
   }
@@ -498,7 +532,8 @@ export class WidgetWatchlist {
       del.dataset.action = 'delete';
       items.push(del);
     }
-    this.menuEl.replaceChildren(...items);
+    const sheetHandle = this.menuEl.querySelector('.tcw-watchlist-sheet-handle');
+    this.menuEl.replaceChildren(...(sheetHandle ? [sheetHandle, ...items] : items));
   }
 
   /** A name typed in place of the list's: Enter keeps it, Escape or leaving drops it. */
