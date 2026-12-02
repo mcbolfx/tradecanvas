@@ -194,7 +194,7 @@ export class WidgetAlertsPanel {
     const header = document.createElement('div');
     header.className = 'tcw-alerts-header';
     const title = document.createElement('span');
-    title.textContent = window.matchMedia('(max-width: 700px)').matches ? 'Set price alert' : this.t('alerts.title');
+    title.textContent = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 700px)').matches ? 'Set price alert' : this.t('alerts.title');
     const closeBtn = document.createElement('button');
     closeBtn.className = 'tcw-alerts-close';
     closeBtn.type = 'button';
