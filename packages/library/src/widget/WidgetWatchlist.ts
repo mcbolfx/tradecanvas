@@ -146,7 +146,7 @@ export class WidgetWatchlist {
     let startY = 0;
     let deltaY = 0;
     sheetHandle.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 640px)').matches) return;
+      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 700px)').matches) return;
       startY = event.clientY;
       deltaY = 0;
       sheetHandle.setPointerCapture(event.pointerId);
