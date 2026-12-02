@@ -47,12 +47,31 @@ export class PriceAxisAddButton {
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = theme.text;
-    ctx.lineWidth = 1.5;
+    const mobile = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches === true;
+    ctx.lineWidth = mobile ? 1.35 : 1.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - r * 0.45, cursor.y);
-    ctx.lineTo(cx + r * 0.45, cursor.y);
-    ctx.moveTo(cx, cursor.y - r * 0.45);
-    ctx.lineTo(cx, cursor.y + r * 0.45);
-    ctx.stroke();
+    if (mobile) {
+      // Small outlined bell, centred on the crosshair price marker.
+      ctx.moveTo(cx - 3.5, cursor.y + 2.1);
+      ctx.lineTo(cx - 2.5, cursor.y + 1.0);
+      ctx.lineTo(cx - 2.5, cursor.y - 1.0);
+      ctx.quadraticCurveTo(cx - 2.5, cursor.y - 4.0, cx, cursor.y - 4.0);
+      ctx.quadraticCurveTo(cx + 2.5, cursor.y - 4.0, cx + 2.5, cursor.y - 1.0);
+      ctx.lineTo(cx + 2.5, cursor.y + 1.0);
+      ctx.lineTo(cx + 3.5, cursor.y + 2.1);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cursor.y + 3.1, 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.moveTo(cx - r * 0.45, cursor.y);
+      ctx.lineTo(cx + r * 0.45, cursor.y);
+      ctx.moveTo(cx, cursor.y - r * 0.45);
+      ctx.lineTo(cx, cursor.y + r * 0.45);
+      ctx.stroke();
+    }
   }
 }
