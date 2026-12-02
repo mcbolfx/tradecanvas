@@ -152,6 +152,38 @@ export class WidgetAlertsPanel {
     markPart(this.el, 'alerts');
     this.el.hidden = true;
 
+    // A thumb-sized grabber lets the mobile alert sheet expand or dismiss.
+    const sheetHandle = document.createElement('div');
+    sheetHandle.className = 'tcw-sheet-handle';
+    sheetHandle.setAttribute('aria-hidden', 'true');
+    let sheetStartY = 0;
+    let sheetDeltaY = 0;
+    sheetHandle.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 640px)').matches) return;
+      sheetStartY = event.clientY;
+      sheetDeltaY = 0;
+      sheetHandle.setPointerCapture(event.pointerId);
+      this.el.classList.add('tcw-sheet-dragging');
+    });
+    sheetHandle.addEventListener('pointermove', (event) => {
+      if (!sheetHandle.hasPointerCapture(event.pointerId)) return;
+      sheetDeltaY = event.clientY - sheetStartY;
+      this.el.style.setProperty('--tcw-sheet-drag-y', `${Math.max(-180, Math.min(260, sheetDeltaY))}px`);
+    });
+    const finishSheetDrag = (event: PointerEvent) => {
+      if (!sheetHandle.hasPointerCapture(event.pointerId)) return;
+      sheetHandle.releasePointerCapture(event.pointerId);
+      this.el.classList.remove('tcw-sheet-dragging');
+      this.el.style.removeProperty('--tcw-sheet-drag-y');
+      if (sheetDeltaY > 90) this.close();
+      else if (sheetDeltaY < -45) this.el.classList.add('tcw-sheet-expanded');
+      else if (sheetDeltaY > 35) this.el.classList.remove('tcw-sheet-expanded');
+      sheetDeltaY = 0;
+    };
+    sheetHandle.addEventListener('pointerup', finishSheetDrag);
+    sheetHandle.addEventListener('pointercancel', finishSheetDrag);
+    this.el.appendChild(sheetHandle);
+
     // Header
     const header = document.createElement('div');
     header.className = 'tcw-alerts-header';
