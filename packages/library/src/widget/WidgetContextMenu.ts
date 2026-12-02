@@ -304,6 +304,19 @@ export class WidgetContextMenu {
     this.el.style.maxHeight = `${Math.max(0, bottom - this.frameHeight())}px`;
     this.el.style.left = `${place(at.x, this.el.offsetWidth, right, at.xBack, at.before)}px`;
     this.el.style.top = `${place(at.y, this.el.offsetHeight, bottom, at.yBack)}px`;
+    if (isPhoneSheet) {
+      // Override desktop anchor coordinates: on phones this is a viewport sheet.
+      this.el.style.left = '0';
+      this.el.style.right = '0';
+      this.el.style.top = 'auto';
+      this.el.style.bottom = '0';
+      this.el.style.width = '100vw';
+      this.el.style.maxHeight = '92dvh';
+    } else {
+      this.el.style.removeProperty('right');
+      this.el.style.removeProperty('bottom');
+      this.el.style.removeProperty('width');
+    }
     document.addEventListener('pointerdown', this.onDocPointer, true);
     document.addEventListener('wheel', this.onWheel, { capture: true, passive: true });
     window.addEventListener('resize', this.onAway);
