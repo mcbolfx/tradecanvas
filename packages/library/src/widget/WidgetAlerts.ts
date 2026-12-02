@@ -41,6 +41,13 @@ export class WidgetAlerts {
     this.host.dock?.toggle('alerts');
   }
 
+  /** Open the mobile alert sheet with the crosshair's chosen price prefilled. */
+  openAtPrice(price: number): void {
+    if (!this.alertsPanel || !this.host.featureState.alerts || !Number.isFinite(price)) return;
+    this.alertsPanel.openAtPrice(price);
+    this.host.dock?.open('alerts');
+  }
+
   refreshAlerts(): void {
     if (!this.alertsPanel) return;
     const sources = this.buildAlertSources();
