@@ -414,6 +414,7 @@ export class WidgetToolbar {
           layoutsBtn.dataset.icon = 'save';
           layoutsBtn.setAttribute('aria-haspopup', 'menu');
           layoutsBtn.title = this.t('toolbar.layouts');
+          this.layoutShown = '';
           this.setLayout(null, false);
         }
       };
