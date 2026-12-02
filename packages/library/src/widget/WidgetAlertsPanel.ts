@@ -49,6 +49,8 @@ export interface AlertsPanelCallbacks {
   onClear: () => void;
   /** Latest value for a source channel, used to prefill the add form. */
   getChannelValue: (channel: string) => number | null;
+  /** Symbol and interval shown above the alert form. */
+  getContext?: () => { symbol: string; timeframe: string; currentPrice: number | null };
   formatPrice: (price: number) => string;
   /** A time, for "until …". */
   formatTime?: (ms: number) => string;
@@ -140,6 +142,10 @@ export class WidgetAlertsPanel {
   private sources: AlertSource[];
   private formEl!: HTMLFormElement;
   private newBtn!: HTMLButtonElement;
+  private contextEl!: HTMLDivElement;
+  private directionRow!: HTMLDivElement;
+  private aboveButton!: HTMLButtonElement;
+  private belowButton!: HTMLButtonElement;
   /** The form shown (true) or folded (false) by hand; null: by whether there are alerts. */
   private formChoice: boolean | null = null;
 
@@ -188,7 +194,7 @@ export class WidgetAlertsPanel {
     const header = document.createElement('div');
     header.className = 'tcw-alerts-header';
     const title = document.createElement('span');
-    title.textContent = this.t('alerts.title');
+    title.textContent = window.matchMedia('(max-width: 700px)').matches ? 'Set price alert' : this.t('alerts.title');
     const closeBtn = document.createElement('button');
     closeBtn.className = 'tcw-alerts-close';
     closeBtn.type = 'button';
@@ -208,6 +214,12 @@ export class WidgetAlertsPanel {
     header.appendChild(closeBtn);
     this.el.appendChild(header);
 
+    // The selected market and live price sit between the title and the form.
+    this.contextEl = document.createElement('div');
+    this.contextEl.className = 'tcw-alerts-context';
+    this.el.appendChild(this.contextEl);
+    this.renderContext();
+
     // Add form
     const form = document.createElement('form');
     this.formEl = form;
@@ -221,7 +233,13 @@ export class WidgetAlertsPanel {
     this.sourceSelect.addEventListener('change', () => {
       this.renderTargets();
       this.prefillPrice();
+      this.showFields();
     });
+    const sourceField = document.createElement('div');
+    sourceField.className = 'tcw-alerts-field tcw-alerts-source-field';
+    const sourceLabel = document.createElement('span');
+    sourceLabel.textContent = 'Alert on';
+    sourceField.append(sourceLabel, this.sourceSelect);
 
     this.conditionSelect = document.createElement('select');
     this.conditionSelect.className = 'tcw-alerts-condition';
@@ -233,10 +251,18 @@ export class WidgetAlertsPanel {
       this.conditionSelect.appendChild(o);
     }
     this.conditionSelect.addEventListener('change', () => this.showFields());
+    const conditionField = document.createElement('div');
+    conditionField.className = 'tcw-alerts-field tcw-alerts-condition-field';
+    const conditionLabel = document.createElement('span');
+    conditionLabel.textContent = 'Condition';
+    conditionField.append(conditionLabel, this.conditionSelect);
 
     // A level, or another line to compare with.
     this.levelRow = document.createElement('div');
-    this.levelRow.className = 'tcw-alerts-row-fields';
+    this.levelRow.className = 'tcw-alerts-row-fields tcw-alerts-level';
+    const levelLabel = document.createElement('span');
+    levelLabel.className = 'tcw-alerts-level-label';
+    levelLabel.textContent = 'Price';
     this.targetSelect = document.createElement('select');
     this.targetSelect.className = 'tcw-alerts-target';
     this.targetSelect.setAttribute('aria-label', this.t('alerts.compareWith'));
@@ -247,7 +273,45 @@ export class WidgetAlertsPanel {
     this.priceInput.placeholder = this.t('alerts.value');
     this.priceInput.setAttribute('aria-label', this.t('alerts.value'));
     this.priceInput.className = 'tcw-alerts-price';
-    this.levelRow.append(this.targetSelect, this.priceInput);
+    this.levelRow.append(levelLabel, this.targetSelect, this.priceInput);
+
+    // Above / below: the same conditions the alert engine evaluates.
+    this.directionRow = document.createElement('div');
+    this.directionRow.className = 'tcw-alerts-direction';
+    this.aboveButton = document.createElement('button');
+    this.aboveButton.type = 'button';
+    this.aboveButton.textContent = 'Above';
+    this.belowButton = document.createElement('button');
+    this.belowButton.type = 'button';
+    this.belowButton.textContent = 'Below';
+    this.aboveButton.addEventListener('click', () => {
+      this.conditionSelect.value = 'greaterThan';
+      this.showFields();
+    });
+    this.belowButton.addEventListener('click', () => {
+      this.conditionSelect.value = 'lessThan';
+      this.showFields();
+    });
+    this.directionRow.append(this.aboveButton, this.belowButton);
+
+    // Quick price levels, calculated from the latest market price.
+    const presets = document.createElement('div');
+    presets.className = 'tcw-alerts-presets';
+    const presetValues: [string, number][] = [
+      ['Market', 0], ['−0.05%', 0.0005], ['−0.5%', 0.005], ['−1%', 0.01], ['−5%', 0.05],
+    ];
+    for (const [label, offset] of presetValues) {
+      const preset = document.createElement('button');
+      preset.type = 'button';
+      preset.textContent = label;
+      preset.addEventListener('click', () => {
+        const current = this.callbacks.getChannelValue('price');
+        if (current === null || !Number.isFinite(current)) return;
+        const direction = this.conditionSelect.value === 'greaterThan' ? 1 : -1;
+        this.priceInput.value = String(roundForInput(current * (1 + direction * offset)));
+      });
+      presets.appendChild(preset);
+    }
 
     // A move: percent within bars.
     this.moveRow = document.createElement('div');
@@ -286,9 +350,18 @@ export class WidgetAlertsPanel {
     const addBtn = document.createElement('button');
     addBtn.type = 'submit';
     addBtn.className = 'tcw-alerts-add';
-    addBtn.innerHTML = `${createIcon('plus', 14)}<span>${escapeHtml(this.t('alerts.add'))}</span>`;
+    addBtn.innerHTML = `${createIcon('bell', 16)}<span>Set alert</span>`;
 
-    form.append(this.sourceSelect, this.conditionSelect, this.levelRow, this.moveRow, optionsRow, this.messageInput, addBtn);
+    const notifyRow = document.createElement('div');
+    notifyRow.className = 'tcw-alerts-notify';
+    const notifyLabel = document.createElement('span');
+    notifyLabel.textContent = 'Notify via';
+    const notifyPill = document.createElement('span');
+    notifyPill.className = 'tcw-alerts-notify-pill';
+    notifyPill.innerHTML = `${createIcon('bell', 15)}<span>Toast</span>`;
+    notifyRow.append(notifyLabel, notifyPill);
+
+    form.append(sourceField, conditionField, this.levelRow, this.directionRow, presets, this.moveRow, optionsRow, notifyRow, this.messageInput, addBtn);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitForm();
@@ -344,10 +417,15 @@ export class WidgetAlertsPanel {
 
   /** A move asks for percent and bars; a level for a value or another line. */
   private showFields(): void {
-    const move = MOVES.includes(this.conditionSelect.value);
+    const condition = this.conditionSelect.value;
+    const move = MOVES.includes(condition);
     this.moveRow.hidden = !move;
     this.levelRow.hidden = move;
     this.priceInput.hidden = this.targetSelect.value !== VALUE;
+    this.directionRow.hidden = move || !['greaterThan', 'lessThan'].includes(condition);
+    this.levelRow.classList.toggle('tcw-alerts-price-source', this.sourceSelect.value === 'price');
+    this.aboveButton.classList.toggle('is-selected', condition === 'greaterThan');
+    this.belowButton.classList.toggle('is-selected', condition === 'lessThan');
   }
 
   /** "Compared with": a value, or any line but the one watched. */
@@ -408,7 +486,53 @@ export class WidgetAlertsPanel {
     this.el.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
     this.el.style.removeProperty('--tcw-sheet-drag-y');
     this.el.hidden = false;
+    this.renderContext();
     if (this.priceInput.value === '') this.prefillPrice();
+  }
+
+  /** Prepare the form for the crosshair's exact price before the sheet opens. */
+  openAtPrice(price: number): void {
+    if (!Number.isFinite(price)) return;
+    this.sourceSelect.value = 'price';
+    this.renderTargets();
+    this.targetSelect.value = VALUE;
+    this.conditionSelect.value = 'lessThan';
+    this.showFields();
+    this.priceInput.value = String(roundForInput(price));
+    this.messageInput.value = '';
+    this.closeCheck.checked = false;
+    this.expirySelect.value = 'never';
+    this.formChoice = true;
+    this.placeForm();
+    this.renderContext();
+  }
+
+  private renderContext(): void {
+    const context = this.callbacks.getContext?.();
+    this.contextEl.replaceChildren();
+    if (!context) {
+      this.contextEl.hidden = true;
+      return;
+    }
+    this.contextEl.hidden = false;
+    const market = document.createElement('div');
+    market.className = 'tcw-alerts-context-market';
+    const symbol = document.createElement('strong');
+    symbol.textContent = context.symbol;
+    const interval = document.createElement('span');
+    interval.textContent = context.timeframe;
+    market.append(symbol, interval);
+
+    const current = document.createElement('div');
+    current.className = 'tcw-alerts-context-current';
+    const currentLabel = document.createElement('span');
+    currentLabel.textContent = 'Current';
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = context.currentPrice !== null && Number.isFinite(context.currentPrice)
+      ? this.callbacks.formatPrice(context.currentPrice)
+      : '—';
+    current.append(currentLabel, currentPrice);
+    this.contextEl.append(market, current);
   }
 
   /** Fill the value input with the selected source's current value. */
