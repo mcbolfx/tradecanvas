@@ -6093,3 +6093,12 @@
   .tcw-context-menu.tcw-sheet-expanded{max-height:92dvh!important;}
   .tcw-context-menu .tcw-context-sheet-handle{position:sticky;top:0;z-index:1;background:var(--tcw-bg-elevated);}
 }
+
+/* The mobile layout slot becomes the camera action; suppress the separate camera slot. */
+@media(max-width:640px){
+  .tcw-toolbar [data-role="screenshot"]{display:none!important;}
+  .tcw-toolbar .tcw-layouts-btn.tcw-switch-camera{
+    width:36px;min-width:36px;padding:0;justify-content:center;
+  }
+  .tcw-toolbar .tcw-layouts-btn.tcw-switch-camera .tcw-layouts-label{display:none;}
+}
