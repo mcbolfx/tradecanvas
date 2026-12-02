@@ -159,7 +159,7 @@ export class WidgetAlertsPanel {
     let sheetStartY = 0;
     let sheetDeltaY = 0;
     sheetHandle.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 640px)').matches) return;
+      if (event.pointerType === 'mouse' || !window.matchMedia('(max-width: 700px)').matches) return;
       sheetStartY = event.clientY;
       sheetDeltaY = 0;
       sheetHandle.setPointerCapture(event.pointerId);
