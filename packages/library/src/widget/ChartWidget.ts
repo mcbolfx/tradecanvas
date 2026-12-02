@@ -1341,6 +1341,10 @@ export class ChartWidget {
       if (!this.featureState['menu.priceAxisAdd']) return;
       const { price: raw, x, y } = e.payload as import('@tradecanvas/commons').PriceAxisAddPayload;
       const price = this.chart.roundPrice(raw);
+      if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches) {
+        this.alerting.openAtPrice(price);
+        return;
+      }
       const entries = filterMenuEntries(priceEntries(this.menus.chartMenuContext(price), this.t), CHART_MENU_FEATURES, this.featureState);
       this.menus.openChartMenu(entries, x, y, { area: 'priceAxisAdd', price });
     });
@@ -1544,6 +1548,14 @@ export class ChartWidget {
       onRemove: (id) => this.chart.removeAlert(id),
       onClear: () => this.chart.clearAlerts(),
       getChannelValue: (channel) => this.alerting.getAlertChannelValue(channel),
+      getContext: () => {
+        const bars = this.chart.getData();
+        return {
+          symbol: this.state.symbol,
+          timeframe: String(this.state.timeframe),
+          currentPrice: bars.length > 0 ? bars[bars.length - 1].close : null,
+        };
+      },
       formatPrice: (p) => this.formatAlertPrice(p),
     }, this.t);
 
