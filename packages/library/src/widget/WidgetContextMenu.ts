@@ -212,6 +212,8 @@ export class WidgetContextMenu {
     // A submenu the pointer closes leaves the keyboard where it is, in the menu.
     const giveBack = !this.parent || this.el.contains(document.activeElement);
     this.el.hidden = true;
+    this.el.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.el.style.removeProperty('--tcw-sheet-drag-y');
     this.onPick = null;
     this.onRemove = null;
     this.anchor?.setAttribute('aria-expanded', 'false');
@@ -255,6 +257,8 @@ export class WidgetContextMenu {
     this.anchor = anchor ?? null;
     this.anchor?.setAttribute('aria-expanded', 'true');
     const isPhoneSheet = window.matchMedia?.(SHEET_QUERY).matches ?? false;
+    this.el.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.el.style.removeProperty('--tcw-sheet-drag-y');
     const menuEntries = entries.map((entry) => this.entry(entry));
     if (isPhoneSheet) {
       const handle = document.createElement('div');
