@@ -253,7 +253,43 @@ export class WidgetContextMenu {
     this.onRemove = onRemove ?? null;
     this.anchor = anchor ?? null;
     this.anchor?.setAttribute('aria-expanded', 'true');
-    this.el.replaceChildren(...entries.map((entry) => this.entry(entry)));
+    const isPhoneSheet = window.matchMedia?.(SHEET_QUERY).matches ?? false;
+    const menuEntries = entries.map((entry) => this.entry(entry));
+    if (isPhoneSheet) {
+      const handle = document.createElement('div');
+      handle.className = 'tcw-sheet-handle tcw-context-sheet-handle';
+      handle.setAttribute('aria-hidden', 'true');
+      let startY = 0;
+      let deltaY = 0;
+      handle.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        startY = event.clientY;
+        deltaY = 0;
+        handle.setPointerCapture(event.pointerId);
+        this.el.classList.add('tcw-sheet-dragging');
+      });
+      handle.addEventListener('pointermove', (event) => {
+        if (!handle.hasPointerCapture(event.pointerId)) return;
+        deltaY = event.clientY - startY;
+        this.el.style.setProperty('--tcw-sheet-drag-y', `${Math.max(-180, Math.min(260, deltaY))}px`);
+      });
+      const finish = (event: PointerEvent) => {
+        if (!handle.hasPointerCapture(event.pointerId)) return;
+        handle.releasePointerCapture(event.pointerId);
+        this.el.classList.remove('tcw-sheet-dragging');
+        this.el.style.removeProperty('--tcw-sheet-drag-y');
+        if (deltaY > 90) this.close();
+        else if (deltaY < -45) this.el.classList.add('tcw-sheet-expanded');
+        else if (deltaY > 35) this.el.classList.remove('tcw-sheet-expanded');
+        deltaY = 0;
+      };
+      handle.addEventListener('pointerup', finish);
+      handle.addEventListener('pointercancel', finish);
+      this.el.replaceChildren(handle, ...menuEntries);
+    } else {
+      this.el.replaceChildren(...menuEntries);
+      this.el.classList.remove('tcw-sheet-expanded');
+    }
     this.el.hidden = false;
     openMenus.add(this);
     const hostRect = this.host.getBoundingClientRect();
