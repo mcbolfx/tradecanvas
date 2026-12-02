@@ -6131,7 +6131,7 @@
 
 /* Overdesk Market: price alerts open as a full-width, thumb-draggable mobile sheet. */
 .tcw-alerts-context {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -6164,7 +6164,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tcw-alerts-field {
-  display: flex;
+  display: contents;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -6173,28 +6173,13 @@
   font-size: 15px;
   font-weight: 650;
 }
-.tcw-alerts-field select {
-  max-width: 58%;
-  text-align: end;
-  font-size: 15px;
-  font-weight: 650;
-}
-.tcw-alerts-level {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 9px;
-}
-.tcw-alerts-level-label {
-  color: var(--tcw-text);
-  font-size: 15px;
-  font-weight: 700;
-}
-.tcw-alerts-price-source .tcw-alerts-target {
-  display: none;
-}
+.tcw-alerts-field > span { display: none; }
+.tcw-alerts-level-label { display: none; }
+.tcw-alerts-direction,
+.tcw-alerts-presets,
+.tcw-alerts-notify { display: none; }
 .tcw-alerts-direction {
-  display: grid;
+  display: none;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 4px;
@@ -6292,7 +6277,38 @@
     border-radius: 50%;
   }
   .tcw-alerts-panel .tcw-alerts-context {
+    display: flex;
     padding: 10px 20px 18px;
+  }
+  .tcw-alerts-panel .tcw-alerts-field {
+    display: flex;
+  }
+  .tcw-alerts-panel .tcw-alerts-field > span {
+    display: inline;
+  }
+  .tcw-alerts-panel .tcw-alerts-field select {
+    max-width: 62%;
+    text-align: end;
+  }
+  .tcw-alerts-panel .tcw-alerts-level {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tcw-alerts-panel .tcw-alerts-level-label {
+    display: block;
+  }
+  .tcw-alerts-panel .tcw-alerts-price-source .tcw-alerts-target {
+    display: none;
+  }
+  .tcw-alerts-panel .tcw-alerts-direction {
+    display: grid;
+  }
+  .tcw-alerts-panel .tcw-alerts-presets {
+    display: flex;
+  }
+  .tcw-alerts-panel .tcw-alerts-notify {
+    display: flex;
   }
   .tcw-alerts-panel .tcw-alerts-form {
     display: flex !important;
