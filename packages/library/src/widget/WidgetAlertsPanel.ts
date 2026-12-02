@@ -405,6 +405,8 @@ export class WidgetAlertsPanel {
 
   openPanel(): void {
     this.open = true;
+    this.el.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.el.style.removeProperty('--tcw-sheet-drag-y');
     this.el.hidden = false;
     if (this.priceInput.value === '') this.prefillPrice();
   }
@@ -417,6 +419,8 @@ export class WidgetAlertsPanel {
 
   close(): void {
     this.open = false;
+    this.el.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.el.style.removeProperty('--tcw-sheet-drag-y');
     this.el.hidden = true;
   }
 
