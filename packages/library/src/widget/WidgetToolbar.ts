@@ -595,8 +595,7 @@ export class WidgetToolbar {
     this.layoutShown = `${dirty}:${shown}`;
     const label = `${this.t('toolbar.layouts')}: ${shown}${dirty ? ` (${this.t('layouts.unsavedChanges')})` : ''}`;
     btn.innerHTML = `${createIcon('save', 14)}<span class="tcw-layouts-label">${esc(shown)}</span>`
-      + (dirty ? '<span class="tcw-layouts-dirty" aria-hidden="true"></span>' : '')
-      + createIcon('chevronDown', 12);
+      + (dirty ? '<span class="tcw-layouts-dirty" aria-hidden="true"></span>' : '');
     btn.title = label;
     btn.setAttribute('aria-label', label);
     this.scheduleFit();
