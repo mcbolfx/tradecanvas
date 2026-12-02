@@ -388,12 +388,45 @@ export class WidgetToolbar {
       layoutsBtn.type = 'button';
       layoutsBtn.className = 'tcw-dropdown-trigger tcw-layouts-btn tcw-toolbar-overflow';
       layoutsBtn.dataset.role = 'layouts';
-      // In the compact mobile More menu, represent the layout shortcut with the camera glyph.
-      // The desktop button itself continues to show the Save Layout icon.
-      layoutsBtn.dataset.icon = 'camera';
+      layoutsBtn.dataset.icon = 'save';
       markPart(layoutsBtn, 'layouts', 'toolbar.layouts');
       layoutsBtn.setAttribute('aria-haspopup', 'menu');
-      layoutsBtn.addEventListener('click', () => onLayouts(this.menuAnchor(layoutsBtn)));
+      const mobileToolbar = window.matchMedia('(max-width: 640px)');
+      let layoutCameraTimer = 0;
+      const cameraSvg = '<svg class="tcw-switch-camera-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tcw-switch-camera-draw" pathLength="1" d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path class="tcw-switch-camera-draw" pathLength="1" d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m18 22-3-3 3-3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m6 2 3 3-3 3"/></svg>';
+      const animateLayoutCamera = () => {
+        layoutsBtn.classList.remove('tcw-switch-camera-animate');
+        void layoutsBtn.offsetWidth;
+        layoutsBtn.classList.add('tcw-switch-camera-animate');
+        window.clearTimeout(layoutCameraTimer);
+        layoutCameraTimer = window.setTimeout(() => layoutsBtn.classList.remove('tcw-switch-camera-animate'), 450);
+      };
+      const renderLayoutAction = () => {
+        if (mobileToolbar.matches) {
+          layoutsBtn.classList.add('tcw-switch-camera');
+          layoutsBtn.dataset.icon = 'camera';
+          layoutsBtn.removeAttribute('aria-haspopup');
+          layoutsBtn.title = this.t('toolbar.screenshot');
+          layoutsBtn.setAttribute('aria-label', this.t('toolbar.screenshot'));
+          layoutsBtn.innerHTML = cameraSvg;
+        } else {
+          layoutsBtn.classList.remove('tcw-switch-camera', 'tcw-switch-camera-animate');
+          layoutsBtn.dataset.icon = 'save';
+          layoutsBtn.setAttribute('aria-haspopup', 'menu');
+          layoutsBtn.title = this.t('toolbar.layouts');
+          this.setLayout(null, false);
+        }
+      };
+      layoutsBtn.addEventListener('click', () => {
+        if (mobileToolbar.matches) {
+          animateLayoutCamera();
+          callbacks.onScreenshot?.();
+        } else {
+          onLayouts(this.menuAnchor(layoutsBtn));
+        }
+      });
+      mobileToolbar.addEventListener('change', renderLayoutAction);
+      renderLayoutAction();
       el.appendChild(layoutsBtn);
       this.setLayout(null, false);
     }
@@ -442,6 +475,7 @@ export class WidgetToolbar {
 
     const screenshotBtn = this.iconBtn('camera', this.t('toolbar.screenshot'), callbacks.onScreenshot);
     screenshotBtn.dataset.icon = 'camera';
+    screenshotBtn.dataset.role = 'screenshot';
     screenshotBtn.classList.add('tcw-switch-camera');
     screenshotBtn.innerHTML = '<svg class="tcw-switch-camera-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tcw-switch-camera-draw" pathLength="1" d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path class="tcw-switch-camera-draw" pathLength="1" d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m18 22-3-3 3-3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m6 2 3 3-3 3"/></svg>';
     let cameraAnimationTimer = 0;
@@ -605,6 +639,19 @@ export class WidgetToolbar {
   setLayout(name: string | null, dirty: boolean): void {
     const btn = this.el.querySelector<HTMLButtonElement>('[data-role="layouts"]');
     if (!btn) return;
+    const shown = name ?? this.t('layouts.unnamed');
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      const camera = btn.classList.contains('tcw-switch-camera');
+      if (!camera) {
+        btn.classList.add('tcw-switch-camera');
+        btn.dataset.icon = 'camera';
+        btn.removeAttribute('aria-haspopup');
+        btn.title = this.t('toolbar.screenshot');
+        btn.setAttribute('aria-label', this.t('toolbar.screenshot'));
+        btn.innerHTML = '<svg class="tcw-switch-camera-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tcw-switch-camera-draw" pathLength="1" d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path class="tcw-switch-camera-draw" pathLength="1" d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m18 22-3-3 3-3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m6 2 3 3-3 3"/></svg>';
+      }
+      return;
+    }
     const shown = name ?? this.t('layouts.unnamed');
     if (this.layoutShown === `${dirty}:${shown}`) return;
     this.layoutShown = `${dirty}:${shown}`;
