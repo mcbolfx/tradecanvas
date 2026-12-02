@@ -6045,3 +6045,51 @@
 @media(prefers-reduced-motion:reduce){
   .tcw-switch-camera.tcw-switch-camera-animate .tcw-switch-camera-draw{animation:none}
 }
+
+/* Mobile bottom-sheet grabber shared by price alerts and toolbar More. */
+.tcw-sheet-handle{
+  display:none;
+  width:100%;
+  height:24px;
+  flex:0 0 24px;
+  align-items:center;
+  justify-content:center;
+  cursor:grab;
+  touch-action:none;
+}
+.tcw-sheet-handle::after{
+  content:"";
+  display:block;
+  width:48px;
+  height:5px;
+  border-radius:999px;
+  background:var(--tcw-border-strong);
+  opacity:.8;
+}
+@media(max-width:640px){
+  .tcw-alerts-panel .tcw-sheet-handle,
+  .tcw-context-menu .tcw-context-sheet-handle{display:flex;}
+  .tcw-alerts-panel{
+    height:min(72dvh,720px);
+    max-height:calc(100dvh - var(--tcw-keyboard-inset,0px));
+    display:flex;
+    flex-direction:column;
+    transform:translateY(var(--tcw-sheet-drag-y,0));
+    transition:height .22s ease,transform .18s ease;
+    overflow:hidden;
+    touch-action:pan-y;
+  }
+  .tcw-alerts-panel.tcw-sheet-dragging,
+  .tcw-context-menu.tcw-sheet-dragging{transition:none;}
+  .tcw-alerts-panel.tcw-sheet-expanded{height:min(92dvh,900px);}
+  .tcw-alerts-panel .tcw-alerts-form{flex:0 0 auto;}
+  .tcw-alerts-panel .tcw-alerts-list{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;}
+  .tcw-context-menu{
+    height:auto;
+    max-height:70dvh!important;
+    transform:translateY(var(--tcw-sheet-drag-y,0));
+    transition:max-height .22s ease,transform .18s ease;
+  }
+  .tcw-context-menu.tcw-sheet-expanded{max-height:92dvh!important;}
+  .tcw-context-menu .tcw-context-sheet-handle{position:sticky;top:0;z-index:1;background:var(--tcw-bg-elevated);}
+}
