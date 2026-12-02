@@ -404,7 +404,7 @@ export class WidgetToolbar {
       const renderLayoutAction = () => {
         if (mobileToolbar.matches) {
           layoutsBtn.classList.add('tcw-switch-camera');
-          layoutsBtn.dataset.icon = 'camera';
+          layoutsBtn.dataset.icon = 'switch-camera';
           layoutsBtn.removeAttribute('aria-haspopup');
           layoutsBtn.title = this.t('toolbar.screenshot');
           layoutsBtn.setAttribute('aria-label', this.t('toolbar.screenshot'));
