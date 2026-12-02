@@ -6027,3 +6027,21 @@
     inset: calc((100% - var(--tcw-hit-finger)) / 2) 0;
   }
 }
+
+/* Switch-camera icon: draw the camera frame and switching arrows on interaction. */
+.tcw-switch-camera .tcw-switch-camera-svg{display:block;width:20px;height:20px;overflow:visible}
+.tcw-switch-camera .tcw-switch-camera-draw{
+  stroke-dasharray:1;
+  stroke-dashoffset:0;
+  vector-effect:non-scaling-stroke;
+}
+.tcw-switch-camera.tcw-switch-camera-animate .tcw-switch-camera-draw{
+  animation:tcw-switch-camera-draw .4s linear both;
+}
+@keyframes tcw-switch-camera-draw{
+  from{stroke-dashoffset:1}
+  to{stroke-dashoffset:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .tcw-switch-camera.tcw-switch-camera-animate .tcw-switch-camera-draw{animation:none}
+}
