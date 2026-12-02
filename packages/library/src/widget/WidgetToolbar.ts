@@ -388,7 +388,9 @@ export class WidgetToolbar {
       layoutsBtn.type = 'button';
       layoutsBtn.className = 'tcw-dropdown-trigger tcw-layouts-btn tcw-toolbar-overflow';
       layoutsBtn.dataset.role = 'layouts';
-      layoutsBtn.dataset.icon = 'save';
+      // In the compact mobile More menu, represent the layout shortcut with the camera glyph.
+      // The desktop button itself continues to show the Save Layout icon.
+      layoutsBtn.dataset.icon = 'camera';
       markPart(layoutsBtn, 'layouts', 'toolbar.layouts');
       layoutsBtn.setAttribute('aria-haspopup', 'menu');
       layoutsBtn.addEventListener('click', () => onLayouts(this.menuAnchor(layoutsBtn)));
@@ -439,6 +441,19 @@ export class WidgetToolbar {
     el.appendChild(this.sep());
 
     const screenshotBtn = this.iconBtn('camera', this.t('toolbar.screenshot'), callbacks.onScreenshot);
+    screenshotBtn.dataset.icon = 'camera';
+    screenshotBtn.classList.add('tcw-switch-camera');
+    screenshotBtn.innerHTML = '<svg class="tcw-switch-camera-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tcw-switch-camera-draw" pathLength="1" d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path class="tcw-switch-camera-draw" pathLength="1" d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m18 22-3-3 3-3"/><path class="tcw-switch-camera-draw" pathLength="1" d="m6 2 3 3-3 3"/></svg>';
+    let cameraAnimationTimer = 0;
+    const animateCamera = () => {
+      screenshotBtn.classList.remove('tcw-switch-camera-animate');
+      void screenshotBtn.offsetWidth;
+      screenshotBtn.classList.add('tcw-switch-camera-animate');
+      window.clearTimeout(cameraAnimationTimer);
+      cameraAnimationTimer = window.setTimeout(() => screenshotBtn.classList.remove('tcw-switch-camera-animate'), 450);
+    };
+    screenshotBtn.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') animateCamera(); });
+    screenshotBtn.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') animateCamera(); });
     markPart(screenshotBtn, 'screenshot', 'toolbar.screenshot');
     el.appendChild(screenshotBtn);
 
