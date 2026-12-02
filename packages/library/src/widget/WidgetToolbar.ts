@@ -798,8 +798,13 @@ export class WidgetToolbar {
 
   private renderTimeframes(current: TimeFrame): void {
     if (!this.tfGroup) return;
-    const shown = this.config.timeframes.filter((tf) => this.tfFavorites.includes(tf.value) || tf.value === current);
-    const key = `${shown.map((tf) => tf.value).join(',')}|${current}`;
+    // On mobile, the horizontal strip is reserved strictly for starred timeframes.
+    // Desktop keeps the current interval visible even when it is not starred.
+    const mobile = window.matchMedia('(max-width: 640px)').matches;
+    const shown = this.config.timeframes.filter((tf) =>
+      this.tfFavorites.includes(tf.value) || (!mobile && tf.value === current),
+    );
+    const key = `${mobile}|${shown.map((tf) => tf.value).join(',')}|${current}`;
     if (key === this.tfRendered) return;
     this.tfRendered = key;
 
