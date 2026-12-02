@@ -640,7 +640,6 @@ export class WidgetToolbar {
   setLayout(name: string | null, dirty: boolean): void {
     const btn = this.el.querySelector<HTMLButtonElement>('[data-role="layouts"]');
     if (!btn) return;
-    const shown = name ?? this.t('layouts.unnamed');
     if (window.matchMedia('(max-width: 640px)').matches) {
       const camera = btn.classList.contains('tcw-switch-camera');
       if (!camera) {
