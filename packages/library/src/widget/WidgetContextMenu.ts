@@ -36,7 +36,7 @@ const MENU_GAP = 2;
 const HOVER_DELAY_MS = 150;
 const ITEM_SELECTOR = '[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]';
 /** Where menus open as sheets from the bottom (the stylesheet's phone width): a submenu covers its menu. */
-const SHEET_QUERY = '(max-width: 640px)';
+const SHEET_QUERY = '(max-width: 700px)';
 /** The way back from a submenu opened as a sheet. */
 const BACK_ID = 'tcw:back';
 
