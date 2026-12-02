@@ -464,6 +464,8 @@ export class WidgetWatchlist {
   // --- The lists menu ---
 
   private openMenu(): void {
+    this.menuEl.classList.remove('tcw-sheet-expanded', 'tcw-sheet-dragging');
+    this.menuEl.style.removeProperty('--tcw-sheet-drag-y');
     this.renderMenu();
     this.menuEl.hidden = false;
     this.nameBtn.setAttribute('aria-expanded', 'true');
