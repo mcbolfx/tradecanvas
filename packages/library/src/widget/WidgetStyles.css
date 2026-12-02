@@ -6068,7 +6068,8 @@
 }
 @media(max-width:640px){
   .tcw-alerts-panel .tcw-sheet-handle,
-  .tcw-context-menu .tcw-context-sheet-handle{display:flex;}
+  .tcw-context-menu .tcw-context-sheet-handle,
+  .tcw-watchlist-menu .tcw-watchlist-sheet-handle{display:flex;}
   .tcw-alerts-panel{
     height:min(72dvh,720px);
     max-height:calc(100dvh - var(--tcw-keyboard-inset,0px));
@@ -6091,7 +6092,18 @@
     transition:max-height .22s ease,transform .18s ease;
   }
   .tcw-context-menu.tcw-sheet-expanded{max-height:92dvh!important;}
-  .tcw-context-menu .tcw-context-sheet-handle{position:sticky;top:0;z-index:1;background:var(--tcw-bg-elevated);}
+  .tcw-context-menu .tcw-context-sheet-handle,
+  .tcw-watchlist-menu .tcw-watchlist-sheet-handle{position:sticky;top:0;z-index:1;background:var(--tcw-bg-elevated);}
+  .tcw-watchlist-menu{
+    height:auto;
+    max-height:70dvh!important;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    transform:translateY(var(--tcw-sheet-drag-y,0));
+    transition:max-height .22s ease,transform .18s ease;
+  }
+  .tcw-watchlist-menu.tcw-sheet-expanded{max-height:92dvh!important;}
+  .tcw-watchlist-menu.tcw-sheet-dragging{transition:none;}
 }
 
 /* The mobile layout slot becomes the camera action; suppress the separate camera slot. */
