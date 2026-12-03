@@ -434,7 +434,6 @@ export class WidgetToolbar {
 
     this.hostRight = this.hostGroup();
     el.appendChild(this.hostRight);
-    el.appendChild(this.sep(true));
 
     if (callbacks.onToggleReplay) {
       const replayBtn = this.iconBtn('play', this.t('toolbar.replay'), callbacks.onToggleReplay);
