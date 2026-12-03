@@ -862,7 +862,7 @@ export class ChartWidgetGrid {
     const label = `${this.t('toolbar.layouts')}: ${name}${dirty ? ` (${this.t('layouts.unsavedChanges')})` : ''}`;
     btn.innerHTML = `${createIcon('save', 14)}<span class="tcw-layouts-label">${esc(name)}</span>`
       + (dirty ? '<span class="tcw-layouts-dirty" aria-hidden="true"></span>' : '')
-      + createIcon('chevronDown', 12);
+      ;
     btn.title = label;
     btn.setAttribute('aria-label', label);
   }
