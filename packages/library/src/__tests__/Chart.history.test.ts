@@ -242,6 +242,21 @@ describe('Chart history paging, edge cases', () => {
     expect(centreTime()).toBe(shown);
   });
 
+  it('keeps a manually panned view when a reconnect snapshot starts after the loaded history', async () => {
+    const adapter = fakeAdapter(false);
+    await chart.connect({ adapter, symbol: 'BTCUSDT', timeframe: '1h', historyLimit: 200 });
+    chart.goToTime(T0 + 1050 * HOUR);
+    const shown = centreTime();
+    chart.setAutoScroll(false);
+
+    (chart as unknown as { streamManager: { emit(type: string, bars: OHLCBar[]): void } })
+      .streamManager.emit('snapshot', hourly(1500, 200));
+
+    expect(chart.getData()).toHaveLength(200);
+    expect(chart.getData()[0].time).toBe(T0 + 1000 * HOUR);
+    expect(centreTime()).toBe(shown);
+  });
+
   it('starts over when the reconnect’s bars leave a gap after the old ones', async () => {
     const adapter = fakeAdapter(false);
     await chart.connect({ adapter, symbol: 'BTCUSDT', timeframe: '1h', historyLimit: 200 });
