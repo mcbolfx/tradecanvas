@@ -176,7 +176,7 @@ const PRELOAD_IDLE_TIMEOUT_MS = 5000;
 /** Where there is no idle callback (Safari): the code loads this long after the widget is up. */
 const PRELOAD_DELAY_MS = 2000;
 /** The watermark: the symbol, large and faint, behind the bars. */
-const WATERMARK_FONT_SIZE = 50;
+const WATERMARK_FONT_SIZE = 52;
 const WATERMARK_ON_DARK = 'rgba(255,255,255,0.03)';
 const WATERMARK_ON_LIGHT = 'rgba(0,0,0,0.03)';
 
