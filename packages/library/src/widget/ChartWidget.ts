@@ -186,7 +186,7 @@ function watermarkSymbolLabel(symbol: string, description?: string): string {
   const fallback = ticker.replace('USDT', ' / USDT');
   const name = description?.trim();
   const normalizedTicker = ticker.replace(/^frx/i, '').replace(/[_-]/g, '').toUpperCase();
-  if (normalizedTicker === 'XAUUSD' || normalizedTicker === 'GOLD' || /^gold(?:\\b|\\s)/i.test(name ?? '')) {
+  if (normalizedTicker === 'XAUUSD' || normalizedTicker === 'GOLD' || /^gold(?:\b|\s)/i.test(name ?? '')) {
     return 'XAUUSD';
   }
   if (!name || name.toUpperCase() === symbol.toUpperCase() || name.toUpperCase() === ticker.toUpperCase()) {
