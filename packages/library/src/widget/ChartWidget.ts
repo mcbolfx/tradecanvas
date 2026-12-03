@@ -180,6 +180,32 @@ const WATERMARK_FONT_SIZE = 48;
 const WATERMARK_ON_DARK = 'rgba(255,255,255,0.03)';
 const WATERMARK_ON_LIGHT = 'rgba(0,0,0,0.03)';
 
+/** A readable instrument name for the chart watermark, with a short Deriv name where one is known. */
+function watermarkSymbolLabel(symbol: string, description?: string): string {
+  const ticker = splitVenue(symbol).ticker;
+  const fallback = ticker.replace('USDT', ' / USDT');
+  const name = description?.trim();
+  if (!name || name.toUpperCase() === symbol.toUpperCase() || name.toUpperCase() === ticker.toUpperCase()) {
+    return fallback;
+  }
+  return name
+    .replace(/\s+Index$/i, '')
+    .replace(/^Volatility\b/i, 'Vix')
+    .replace(/\s+\(/g, '(')
+    .trim() || fallback;
+}
+
+/** Trading-style timeframe labels: 5m → M5, 1h → H1, 1M → MN1. */
+function watermarkTimeframeLabel(timeframe: TimeFrame): string {
+  const match = /^(\d+)([smhdwM])$/.exec(String(timeframe));
+  if (match) {
+    const unit = match[2] === 'M' ? 'MN' : match[2].toUpperCase();
+    return unit + Number(match[1]);
+  }
+  const ticks = /^(\d+)T$/.exec(String(timeframe));
+  return ticks ? ticks[1] + 'T' : String(timeframe).toUpperCase();
+}
+
 /** Money is written to the price step's decimals, but to no more than these. */
 const MONEY_DECIMALS = 2;
 
@@ -1872,6 +1898,7 @@ export class ChartWidget {
       store.replace(store.getLists().map((l) => (l.id === 'default' ? { ...l, symbols: catalog.names } : l)));
     }
     this.refreshSymbolTitle();
+    this.paintWatermark();
     this.refreshSymbolInfo();
   }
 
@@ -2076,6 +2103,7 @@ export class ChartWidget {
     this.state = { ...this.state, symbol };
     this.options.onSymbolChange?.(symbol);
     this.updateUI();
+    this.paintWatermark();
     this.refreshSymbolTitle();
     this.watching.watchlist?.setActive(symbol);
     this.refreshMarket();
@@ -2129,6 +2157,7 @@ export class ChartWidget {
    */
   private async switchTimeframe(tf: TimeFrame): Promise<void> {
     this.state = { ...this.state, timeframe: tf };
+    this.paintWatermark();
     this.options.onTimeframeChange?.(tf);
     this.updateUI();
     this.layouts.layoutSession?.changed();
@@ -2609,8 +2638,9 @@ export class ChartWidget {
 
   /** The symbol behind the bars, in the ink of the mode shown. */
   private paintWatermark(): void {
-    // The ticker, as the toolbar shows it: a venue before it is the legend's exchange.
-    this.chart.setWatermark(splitVenue(this.state.symbol).ticker.replace('USDT', ' / USDT'), {
+    const symbol = watermarkSymbolLabel(this.state.symbol, this.displayInfo()?.description);
+    const timeframe = watermarkTimeframeLabel(this.state.timeframe);
+    this.chart.setWatermark(symbol + ', ' + timeframe, {
       fontSize: WATERMARK_FONT_SIZE,
       color: this.state.isDark ? WATERMARK_ON_DARK : WATERMARK_ON_LIGHT,
     });
