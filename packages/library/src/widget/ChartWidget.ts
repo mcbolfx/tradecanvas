@@ -176,7 +176,8 @@ const PRELOAD_IDLE_TIMEOUT_MS = 5000;
 /** Where there is no idle callback (Safari): the code loads this long after the widget is up. */
 const PRELOAD_DELAY_MS = 2000;
 /** The watermark: the symbol, large and faint, behind the bars. */
-const WATERMARK_FONT_SIZE = 52;
+const WATERMARK_FONT_SIZE_DESKTOP = 100;
+const WATERMARK_FONT_SIZE_MOBILE = 50;
 const WATERMARK_ON_DARK = 'rgba(255,255,255,0.03)';
 const WATERMARK_ON_LIGHT = 'rgba(0,0,0,0.03)';
 
@@ -668,7 +669,10 @@ export class ChartWidget {
     this.applyLookTokens();
     // On a wider screen the bars, buttons, icons and type grow with the widget.
     if (typeof ResizeObserver !== 'undefined') {
-      this.scaleObserver = new ResizeObserver(() => this.fitScale());
+      this.scaleObserver = new ResizeObserver(() => {
+        this.fitScale();
+        this.paintWatermark();
+      });
       this.scaleObserver.observe(this.root);
     }
     this.markSwitchedOff();
@@ -2645,7 +2649,9 @@ export class ChartWidget {
     const symbol = watermarkSymbolLabel(this.state.symbol, this.displayInfo()?.description);
     const timeframe = watermarkTimeframeLabel(this.state.timeframe);
     this.chart.setWatermark(symbol + ', ' + timeframe, {
-      fontSize: WATERMARK_FONT_SIZE,
+      fontSize: this.root.clientWidth > 0 && this.root.clientWidth < 641
+        ? WATERMARK_FONT_SIZE_MOBILE
+        : WATERMARK_FONT_SIZE_DESKTOP,
       color: this.state.isDark ? WATERMARK_ON_DARK : WATERMARK_ON_LIGHT,
     });
   }
