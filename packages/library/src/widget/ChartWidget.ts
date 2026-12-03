@@ -176,7 +176,7 @@ const PRELOAD_IDLE_TIMEOUT_MS = 5000;
 /** Where there is no idle callback (Safari): the code loads this long after the widget is up. */
 const PRELOAD_DELAY_MS = 2000;
 /** The watermark: the symbol, large and faint, behind the bars. */
-const WATERMARK_FONT_SIZE = 48;
+const WATERMARK_FONT_SIZE = 50;
 const WATERMARK_ON_DARK = 'rgba(255,255,255,0.03)';
 const WATERMARK_ON_LIGHT = 'rgba(0,0,0,0.03)';
 
@@ -185,6 +185,10 @@ function watermarkSymbolLabel(symbol: string, description?: string): string {
   const ticker = splitVenue(symbol).ticker;
   const fallback = ticker.replace('USDT', ' / USDT');
   const name = description?.trim();
+  const normalizedTicker = ticker.replace(/^frx/i, '').replace(/[_-]/g, '').toUpperCase();
+  if (normalizedTicker === 'XAUUSD' || normalizedTicker === 'GOLD' || /^gold(?:\\b|\\s)/i.test(name ?? '')) {
+    return 'XAUUSD';
+  }
   if (!name || name.toUpperCase() === symbol.toUpperCase() || name.toUpperCase() === ticker.toUpperCase()) {
     return fallback;
   }
