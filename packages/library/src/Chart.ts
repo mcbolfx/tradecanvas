@@ -903,6 +903,7 @@ export class Chart {
         this.updateViewportAndRender();
       },
       goToEnd: () => {
+        this.autoScrollOnNewBar = true;
         this.viewport.scrollToEnd();
         this.updateViewportAndRender();
       },
@@ -1044,7 +1045,13 @@ export class Chart {
       this.interactionManager.setPanHandler(
         new PanHandler(
           (deltaX, deltaY) => {
-            if (deltaX) this.viewport.scrollBy(deltaX);
+            if (deltaX) {
+              this.viewport.scrollBy(deltaX);
+              // A manual time-axis drag takes ownership of the view. Stop
+              // following live bars while the user is browsing; dragging
+              // back to the live edge restores it.
+              this.autoScrollOnNewBar = deltaX > 0 && this.viewport.isAtEnd();
+            }
 
             // Grab-and-drag the price scale vertically. Auto-scale would just
             // recompute the range on the next frame, so engaging the drag
@@ -1450,7 +1457,7 @@ export class Chart {
    */
   private mergeSnapshot(bars: OHLCBar[]): void {
     // The viewport learns the new length when it is fitted, below.
-    const follow = this.viewport.isAtEnd();
+    const follow = this.autoScrollOnNewBar && this.viewport.isAtEnd();
     if (!this.series.mergeSnapshot(bars)) {
       this.setData(bars);
       return;
@@ -4252,12 +4259,14 @@ export class Chart {
     // 1441; YTD starts on the year's first bar, the one at 1 January 00:00.
     const at = timestampToBarIndex(start, data);
     const first = Math.min(last, preset === 'YTD' ? Math.ceil(at) : Math.floor(at) + 1);
+    this.autoScrollOnNewBar = true;
     this.viewport.zoomToBarRange(first, last + this.viewport.getRightMargin());
     this.viewport.scrollToEnd();
     this.updateViewportAndRender();
   }
 
   scrollToEnd(): void {
+    this.autoScrollOnNewBar = true;
     this.viewport.scrollToEnd();
     this.updateViewportAndRender();
   }
@@ -4437,6 +4446,7 @@ export class Chart {
   fitContent(): void {
     const n = this.getDisplayData().length;
     if (n === 0) return;
+    this.autoScrollOnNewBar = true;
     this.viewport.zoomToBarRange(0, n - 1 + this.viewport.getRightMargin());
     this.viewport.scrollToEnd();
     this.updateViewportAndRender();
