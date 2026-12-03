@@ -1459,6 +1459,11 @@ export class Chart {
     // The viewport learns the new length when it is fitted, below.
     const follow = this.autoScrollOnNewBar && this.viewport.isAtEnd();
     if (!this.series.mergeSnapshot(bars)) {
+      // A snapshot that starts after the loaded series has a real gap. If
+      // the user has panned away from live, keep the historical bars and
+      // their viewport instead of replacing the chart and snapping to the
+      // newest snapshot. Incoming live bars continue through the stream.
+      if (!this.autoScrollOnNewBar) return;
       this.setData(bars);
       return;
     }
