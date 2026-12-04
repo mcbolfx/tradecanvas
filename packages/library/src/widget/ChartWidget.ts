@@ -2226,15 +2226,12 @@ export class ChartWidget {
    * Show `tf`: refetch from the feed, or resample the bars on hand. A range's
    * switch comes here directly and leaves the user's pick as it was; the
    * host still hears `onTimeframeChange`, as the timeframe showing changed.
-   */
-  /**
-   * Retain the time window currently on screen when the interval changes.
-   * The target series is fetched/resampled first; the viewport is restored
-   * only after the live connect has also reapplied the symbol's saved layout.
+   * Retain the time window currently on screen, restoring it only after the
+   * new series and the live chart's saved symbol layout have finished loading.
    */
   private timeframeViewportHistoryLimit(range: { from: number; to: number } | null, timeframe: TimeFrame): number {
     const frameMs = timeframeToMs(timeframe);
-    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || frameMs <= 0) {
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || !Number.isFinite(frameMs) || frameMs <= 0) {
       return this.baseHistoryLimit;
     }
     const data = this.chart.getData();
@@ -2254,7 +2251,7 @@ export class ChartWidget {
   ): void {
     if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return;
     const frameMs = timeframeToMs(timeframe);
-    if (frameMs <= 0) return;
+    if (!Number.isFinite(frameMs) || frameMs <= 0) return;
     const data = this.chart.getData();
     if (data.length === 0) return;
     const first = Number(data[0].time);
