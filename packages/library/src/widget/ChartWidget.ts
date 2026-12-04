@@ -1193,11 +1193,26 @@ export class ChartWidget {
     for (const [type, toolOptions] of Object.entries(defaults.all())) {
       this.chart.setDrawingToolDefaults(type as DrawingToolType, toolOptions ?? null);
     }
+    for (const [type, toolStyle] of Object.entries(defaults.allStyles())) {
+      this.chart.setDrawingToolStyleDefaults(type as DrawingToolType, toolStyle ?? null);
+    }
     this.drawingSettingsPart = this.lazyPart(DIALOGS.drawingSettings, ({ WidgetDrawingSettings }) => new WidgetDrawingSettings(this.root, {
       onBegin: (id) => this.chart.beginDrawingEdit(id),
       onChange: (id, patch) => this.chart.updateDrawing(id, patch),
       onEnd: (id, cancel) => {
         this.chart.endDrawingEdit(id, { cancel });
+        if (!cancel) {
+          // An accepted edit becomes this tool's reusable template: the next
+          // drawing of the same type starts with the edited style and options.
+          const drawing = this.chart.getDrawings().find((item) => item.id === id);
+          if (drawing) {
+            const options = this.chart.getDrawingOptions(id);
+            this.chart.setDrawingToolDefaults(drawing.type, options);
+            this.chart.setDrawingToolStyleDefaults(drawing.type, drawing.style);
+            defaults.set(drawing.type, options);
+            defaults.setStyle(drawing.type, drawing.style);
+          }
+        }
         // Cancel on the words of a text just drawn takes the text back.
         if (cancel && id === this.drawingEdit.justDrawnText) this.chart.takeBackDrawing(id);
         this.drawingEdit.justDrawnText = null;
@@ -1210,9 +1225,11 @@ export class ChartWidget {
       },
       roundPrice: (price) => this.chart.roundPrice(price),
       priceStep: () => this.chart.getPriceStep(),
-      onSaveDefault: (type, toolOptions) => {
+      onSaveDefault: (type, toolOptions, toolStyle) => {
         this.chart.setDrawingToolDefaults(type, toolOptions);
+        this.chart.setDrawingToolStyleDefaults(type, toolStyle);
         defaults.set(type, this.chart.getDrawingToolDefaults(type));
+        defaults.setStyle(type, this.chart.getDrawingToolStyleDefaults(type));
         this.say(fill(this.t('drawingSettings.defaultSaved'), { name: this.drawingToolName(type) }));
       },
       templates: {
