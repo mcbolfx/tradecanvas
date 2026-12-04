@@ -1690,7 +1690,9 @@ export class DrawingManager {
       id: newDrawingId(),
       type,
       anchors: [],
-      style: { ...this.activeStyle },
+      // Pointer-created drawings bypass addDrawing(), so apply the
+      // per-tool edited style here as well as in the public addDrawing path.
+      style: { ...this.activeStyle, ...(this.toolStyleDefaults.get(type) ?? {}) },
       visible: true,
       locked: false,
       options: this.initialOptions(type),
