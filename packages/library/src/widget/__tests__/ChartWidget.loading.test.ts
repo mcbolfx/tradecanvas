@@ -131,16 +131,17 @@ describe('ChartWidget loading state — live adapter', () => {
     const chart = FakeChart.last;
     chart.connects[0].resolve(bars(100));
     await vi.advanceTimersByTimeAsync(0);
-    chart.visibleTimeRange = { from: 60_000, to: 300_000 };
+    chart.data[chart.data.length - 1] = { ...chart.data[chart.data.length - 1], time: 31_536_000_000 };
+    chart.visibleTimeRange = { from: 0, to: 300_000 };
 
     const pending = widget.setTimeframe('1h');
-    expect(chart.connects[1].config.historyLimit).toBeGreaterThanOrEqual(5_000);
+    expect(chart.connects[1].config.historyLimit).toBe(8_840);
     expect(chart.restoredRanges).toEqual([]);
 
     chart.connects[1].resolve(bars(100));
     await pending;
 
-    expect(chart.restoredRanges).toEqual([{ from: 60_000, to: 300_000 }]);
+    expect(chart.restoredRanges).toEqual([{ from: 0, to: 300_000 }]);
   });
 
   it('does not apply a stale viewport when a second timeframe switch wins', async () => {
