@@ -6,6 +6,7 @@ import { HorizontalLineTool } from '../tools/HorizontalLine.js';
 import { ParallelChannelTool } from '../tools/ParallelChannel.js';
 import { TrendLineTool } from '../tools/TrendLine.js';
 import { VerticalLineTool } from '../tools/VerticalLine.js';
+import { unitViewport } from './fixtures.js';
 
 /** A manager with the tools these tests draw. */
 function managerWithTools(): DrawingManager {
@@ -63,6 +64,22 @@ describe('a default that changed, and the drawings saved before it', () => {
     expect(manager.getDrawings().find((d) => d.id === id)!.options).toBeUndefined();
     manager.setDrawings([saved('trendLine', [A, B])]);
     expect(manager.getDrawings()[0].options).toBeUndefined();
+  });
+
+  it('applies an edited style to drawings created with the pointer', () => {
+    const manager = managerWithTools();
+    manager.setToolStyleDefaults('trendLine', {
+      color: '#ff0000', lineWidth: 3, lineStyle: 'dashed'
+    });
+    manager.setActiveTool('trendLine');
+
+    expect(manager.onPointerDown({ x: 5, y: 50 }, unitViewport)).toBe(true);
+    expect(manager.onPointerDown({ x: 55, y: 40 }, unitViewport)).toBe(true);
+
+    expect(manager.getDrawings()).toHaveLength(1);
+    expect(manager.getDrawings()[0].style).toMatchObject({
+      color: '#ff0000', lineWidth: 3, lineStyle: 'dashed'
+    });
   });
 
   it('reuses an edited style for later drawings of the same tool only', () => {
