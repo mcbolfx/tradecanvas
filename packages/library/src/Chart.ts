@@ -2847,6 +2847,15 @@ export class Chart {
     return this.drawingManager.getToolDefaults(type);
   }
 
+  /** Visual style new drawings of this tool start with; null clears it. */
+  setDrawingToolStyleDefaults(type: DrawingToolType, style: Partial<DrawingStyle> | null): void {
+    this.drawingManager.setToolStyleDefaults(type, style);
+  }
+
+  getDrawingToolStyleDefaults(type: DrawingToolType): Partial<DrawingStyle> {
+    return this.drawingManager.getToolStyleDefaults(type);
+  }
+
   setDrawingVisible(id: string, visible: boolean): void {
     this.drawingManager.setDrawingVisible(id, visible);
   }

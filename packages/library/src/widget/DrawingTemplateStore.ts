@@ -120,11 +120,12 @@ export class DrawingTemplateStore {
 }
 
 /**
- * The options each drawing tool starts with ("save as default"), persisted to
- * a key-value store. Values are checked by the chart when they are applied.
+ * The options and visual style a drawing tool starts with. The reader accepts
+ * the original options-only format so existing users keep their saved defaults.
  */
 export class DrawingDefaultsStore {
   private defaults: Partial<Record<DrawingToolType, DrawingOptions>> = {};
+  private styles: Partial<Record<DrawingToolType, Partial<DrawingStyle>>> = {};
 
   constructor(
     private storageKey = 'tcw:drawing-defaults',
@@ -134,9 +135,20 @@ export class DrawingDefaultsStore {
       const raw = this.storage?.getItem(this.storageKey);
       const parsed: unknown = raw ? JSON.parse(raw) : null;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const [type, options] of Object.entries(parsed)) {
+        for (const [type, value] of Object.entries(parsed)) {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+          const entry = value as Record<string, unknown>;
+          // Version 1 stored the tool options directly at the type key.
+          // Version 2 keeps options and style separately.
+          const versioned = Object.prototype.hasOwnProperty.call(entry, 'options')
+            || Object.prototype.hasOwnProperty.call(entry, 'style');
+          const options = versioned ? entry.options : value;
           if (options && typeof options === 'object' && !Array.isArray(options)) {
             this.defaults[type as DrawingToolType] = options as DrawingOptions;
+          }
+          if (versioned && entry.style && typeof entry.style === 'object' && !Array.isArray(entry.style)) {
+            const style = sanitizeStyle(entry.style);
+            if (Object.keys(style).length > 0) this.styles[type as DrawingToolType] = style;
           }
         }
       }
@@ -149,12 +161,41 @@ export class DrawingDefaultsStore {
     return structuredClone(this.defaults);
   }
 
+  allStyles(): Partial<Record<DrawingToolType, Partial<DrawingStyle>>> {
+    return structuredClone(this.styles);
+  }
+
   /** Remember a tool's default options; null forgets them. */
   set(type: DrawingToolType, options: DrawingOptions | null): void {
     if (options && Object.keys(options).length > 0) this.defaults[type] = structuredClone(options);
     else delete this.defaults[type];
+    this.persist();
+  }
+
+  /** Remember a tool's reusable style; null forgets it. */
+  setStyle(type: DrawingToolType, style: Partial<DrawingStyle> | null): void {
+    const clean = style ? sanitizeStyle(style) : {};
+    if (Object.keys(clean).length > 0) this.styles[type] = clean;
+    else delete this.styles[type];
+    this.persist();
+  }
+
+  private persist(): void {
     try {
-      this.storage?.setItem(this.storageKey, JSON.stringify(this.defaults));
+      const saved: Partial<Record<DrawingToolType, { options?: DrawingOptions; style?: Partial<DrawingStyle> }>> = {};
+      const types = new Set([
+        ...Object.keys(this.defaults),
+        ...Object.keys(this.styles),
+      ] as DrawingToolType[]);
+      for (const type of types) {
+        const options = this.defaults[type];
+        const style = this.styles[type];
+        const entry: { options?: DrawingOptions; style?: Partial<DrawingStyle> } = {};
+        if (options && Object.keys(options).length > 0) entry.options = options;
+        if (style && Object.keys(style).length > 0) entry.style = style;
+        if (Object.keys(entry).length > 0) saved[type] = entry;
+      }
+      this.storage?.setItem(this.storageKey, JSON.stringify(saved));
     } catch {
       // Storage full or blocked — keep the in-memory copy.
     }
