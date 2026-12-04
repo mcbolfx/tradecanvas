@@ -2,6 +2,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { DataAdapter, DataFeed, OHLCBar, StreamConfig } from '@tradecanvas/commons';
 
+// jsdom does not implement matchMedia, which the responsive widget toolbar reads.
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  writable: true,
+  value: vi.fn().mockImplementation((media: string) => ({
+    matches: false,
+    media,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  })),
+});
+
 /**
  * Stand-in for the canvas-backed Chart (jsdom has no 2D context). Only what
  * the widget's load sequencing relies on is real: data, `dataUpdate` events
