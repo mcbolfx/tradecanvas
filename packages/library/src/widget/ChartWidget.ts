@@ -358,6 +358,8 @@ export class ChartWidget {
     return this.indicatorPickerPart?.get() ?? null;
   }
   private drawingStyle: WidgetDrawingStyle | null = null;
+  /** Persisted per-tool drawing style and option defaults. */
+  private drawingDefaultsStore: DrawingDefaultsStore | null = null;
   private drawingSettingsPart: Lazy<WidgetDrawingSettings> | null = null;
   private get drawingSettings(): WidgetDrawingSettings | null {
     return this.drawingSettingsPart?.get() ?? null;
@@ -1184,12 +1186,22 @@ export class ChartWidget {
     });
   }
 
+  /** Store a style edit as the reusable style for the same drawing tool. */
+  private rememberDrawingToolStyle(
+    type: DrawingToolType,
+    style: Partial<import('@tradecanvas/commons').DrawingStyle>,
+  ): void {
+    this.chart.setDrawingToolStyleDefaults(type, style);
+    this.drawingDefaultsStore?.setStyle(type, style);
+  }
+
   /** Drawing styles, templates, defaults and the text typed in place. */
   private wireDrawingEditing(): void {
     // Drawing style + templates popover (paired with the sidebar palette button)
     const templates = new DrawingTemplateStore();
-    // Each tool's saved defaults ("Save as default" in a drawing's settings).
-    const defaults = new DrawingDefaultsStore();
+    // Keep one defaults store shared by the settings dialog, style popover and selection toolbar.
+    const defaults = this.drawingDefaultsStore ?? new DrawingDefaultsStore();
+    this.drawingDefaultsStore = defaults;
     for (const [type, toolOptions] of Object.entries(defaults.all())) {
       this.chart.setDrawingToolDefaults(type as DrawingToolType, toolOptions ?? null);
     }
@@ -1208,9 +1220,8 @@ export class ChartWidget {
           if (drawing) {
             const options = this.chart.getDrawingOptions(id);
             this.chart.setDrawingToolDefaults(drawing.type, options);
-            this.chart.setDrawingToolStyleDefaults(drawing.type, drawing.style);
+            this.rememberDrawingToolStyle(drawing.type, drawing.style);
             defaults.set(drawing.type, options);
-            defaults.setStyle(drawing.type, drawing.style);
           }
         }
         // Cancel on the words of a text just drawn takes the text back.
@@ -1227,9 +1238,8 @@ export class ChartWidget {
       priceStep: () => this.chart.getPriceStep(),
       onSaveDefault: (type, toolOptions, toolStyle) => {
         this.chart.setDrawingToolDefaults(type, toolOptions);
-        this.chart.setDrawingToolStyleDefaults(type, toolStyle);
+        this.rememberDrawingToolStyle(type, toolStyle);
         defaults.set(type, this.chart.getDrawingToolDefaults(type));
-        defaults.setStyle(type, this.chart.getDrawingToolStyleDefaults(type));
         this.say(fill(this.t('drawingSettings.defaultSaved'), { name: this.drawingToolName(type) }));
       },
       templates: {
@@ -1288,7 +1298,28 @@ export class ChartWidget {
       {
         onStyleChange: (style) => {
           this.chart.setDrawingStyle(style);
+          const selectedIds = this.chart.getSelectedDrawingIds();
           this.chart.setSelectedDrawingStyle(style);
+
+          if (selectedIds.length > 0) {
+            // The palette also edits selected drawings. Remember the completed
+            // style independently for each selected drawing type.
+            const selected = new Set(selectedIds);
+            const updated = this.chart.getDrawings();
+            const types = new Set(updated.filter((drawing) => selected.has(drawing.id)).map((drawing) => drawing.type));
+            for (const type of types) {
+              const drawing = updated.find((item) => selected.has(item.id) && item.type === type);
+              if (drawing) this.rememberDrawingToolStyle(type, drawing.style);
+            }
+          } else {
+            // With no selection, the palette is styling the currently picked
+            // tool for its next drawing.
+            const activeTool = this.chart.getDrawingTool();
+            if (activeTool) {
+              const saved = this.chart.getDrawingToolStyleDefaults(activeTool);
+              this.rememberDrawingToolStyle(activeTool, { ...saved, ...style });
+            }
+          }
         },
         getStyle: () => this.chart.getDrawingStyle(),
       },
@@ -1309,12 +1340,23 @@ export class ChartWidget {
     // A click on a drawing: its toolbar right over it, no right-click needed.
     this.drawingEdit.selectionToolbar = new WidgetSelectionToolbar(this.root, {
       onStyle: (patch) => {
-        for (const id of this.chart.getSelectedDrawingIds()) {
+        const selectedIds = this.chart.getSelectedDrawingIds();
+        const selected = new Set(selectedIds);
+        for (const id of selectedIds) {
           // A text without a box shows a fill only once its background is on: picking one turns it on.
           const type = this.chart.getDrawings().find((d) => d.id === id)?.type;
           const layout = type ? TEXT_LAYOUTS[type] : undefined;
           const own = patch.fillColor !== undefined && layout && !layout.box ? { ...patch, textBackground: true } : patch;
           this.chart.setSelectedDrawingStyle(own, id);
+        }
+
+        // This compact selection toolbar edits the drawing directly; it does
+        // not go through the settings dialog or the drawing-style popover.
+        const updated = this.chart.getDrawings();
+        const types = new Set(updated.filter((drawing) => selected.has(drawing.id)).map((drawing) => drawing.type));
+        for (const type of types) {
+          const drawing = updated.find((item) => selected.has(item.id) && item.type === type);
+          if (drawing) this.rememberDrawingToolStyle(type, drawing.style);
         }
         this.drawingEdit.updateSelectionToolbar();
       },
