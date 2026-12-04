@@ -117,5 +117,31 @@ describe('DrawingDefaultsStore', () => {
     storage.setItem('d', '{nope');
     expect(new DrawingDefaultsStore('d', storage).all()).toEqual({});
   });
+
+  it('reads legacy options and persists reusable per-tool styles separately', () => {
+    const storage = new MemoryStorage();
+    storage.setItem('d', JSON.stringify({ trendLine: { extendRight: true } }));
+    const legacy = new DrawingDefaultsStore('d', storage);
+    expect(legacy.all()).toEqual({ trendLine: { extendRight: true } });
+
+    legacy.setStyle('trendLine', { color: '#f00', lineWidth: 2, text: 'do not reuse' });
+    const reloaded = new DrawingDefaultsStore('d', storage);
+    expect(reloaded.all()).toEqual({ trendLine: { extendRight: true } });
+    expect(reloaded.allStyles()).toEqual({ trendLine: { color: '#f00', lineWidth: 2 } });
+  });
+
+  it('keeps defaults and styles for different tools independent', () => {
+    const storage = new MemoryStorage();
+    const store = new DrawingDefaultsStore('d', storage);
+    store.set('trendLine', { extendRight: true });
+    store.setStyle('trendLine', { color: '#f00' });
+    store.setStyle('horizontalLine', { color: '#0f0' });
+    const reloaded = new DrawingDefaultsStore('d', storage);
+    expect(reloaded.allStyles()).toEqual({
+      trendLine: { color: '#f00' },
+      horizontalLine: { color: '#0f0' },
+    });
+    expect(reloaded.all()).toEqual({ trendLine: { extendRight: true } });
+  });
 });
 
