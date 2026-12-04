@@ -438,6 +438,10 @@ export class ChartWidget {
   /** The mode and the theme shown: what the root, the portal, the chart and the watermark follow. */
   private look!: Signal<{ dark: boolean; theme: Theme }>;
   private options: ChartWidgetOptions;
+  /** The caller's requested history depth, before a timeframe switch needs an older viewport. */
+  private readonly baseHistoryLimit: number;
+  /** Supersedes any older viewport restore when the user switches intervals again. */
+  private timeframeViewportSequence = 0;
   /** The tickers on offer, cleaned: what the toolbar, the watchlist and the saved state work with. */
   private symbols!: string[];
   /**
@@ -480,6 +484,7 @@ export class ChartWidget {
   constructor(container: HTMLElement, givenOptions: ChartWidgetOptions = {}) {
     const options = withFeedAdapter(givenOptions);
     this.options = options;
+    this.baseHistoryLimit = options.historyLimit ?? 500;
     const { isDark, resolvedTheme, features, chartFeatures } = this.readOptions(options);
     this.buildRoot(container, options, isDark, resolvedTheme);
     this.buildToolbar(options, features);
@@ -2221,8 +2226,51 @@ export class ChartWidget {
    * Show `tf`: refetch from the feed, or resample the bars on hand. A range's
    * switch comes here directly and leaves the user's pick as it was; the
    * host still hears `onTimeframeChange`, as the timeframe showing changed.
+   * Retain the time window currently on screen, restoring it only after the
+   * new series and the live chart's saved symbol layout have finished loading.
    */
+  private timeframeViewportHistoryLimit(range: { from: number; to: number } | null, timeframe: TimeFrame): number {
+    const frameMs = timeframeToMs(timeframe);
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to) || !Number.isFinite(frameMs) || frameMs <= 0) {
+      return this.baseHistoryLimit;
+    }
+    const data = this.chart.getData();
+    const latest = data.length > 0 ? Number(data[data.length - 1].time) : Math.max(range.from, range.to);
+    const start = Math.min(range.from, range.to);
+    const end = Math.max(range.from, range.to);
+    if (!Number.isFinite(latest)) return this.baseHistoryLimit;
+    const required = Math.ceil(Math.max(0, Math.max(latest, end) - start) / frameMs) + 80;
+    // DerivFeed and the chart retain at most 400,000 candles for one series.
+    return Math.max(this.baseHistoryLimit, Math.min(400_000, Math.max(5_000, required)));
+  }
+
+  /** Restore only when the new timeframe really has bars on both sides of the saved window. */
+  private restoreTimeframeViewport(
+    range: { from: number; to: number } | null,
+    timeframe: TimeFrame,
+  ): void {
+    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return;
+    const frameMs = timeframeToMs(timeframe);
+    if (!Number.isFinite(frameMs) || frameMs <= 0) return;
+    const data = this.chart.getData();
+    if (data.length === 0) return;
+    const first = Number(data[0].time);
+    const last = Number(data[data.length - 1].time);
+    const start = Math.min(range.from, range.to);
+    const end = Math.max(range.from, range.to);
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return;
+    // Do not clamp an uncovered historical window to the first loaded candle:
+    // that would look like a successful restore but still move the user.
+    if (first > start + frameMs || last < end - frameMs) return;
+    this.chart.setVisibleRange(range.from, range.to);
+  }
+
   private async switchTimeframe(tf: TimeFrame): Promise<void> {
+    const viewportSequence = ++this.timeframeViewportSequence;
+    const previousSymbol = this.state.symbol;
+    const visibleTimeRange = this.chart.getVisibleTimeRange();
+    this.options.historyLimit = this.timeframeViewportHistoryLimit(visibleTimeRange, tf);
+
     this.state = { ...this.state, timeframe: tf };
     this.paintWatermark();
     this.options.onTimeframeChange?.(tf);
@@ -2230,11 +2278,28 @@ export class ChartWidget {
     this.layouts.layoutSession?.changed();
     if (this.adapter) {
       // Live adapter owns the data — refetch at the native resolution.
+      // connectStream reapplies the saved symbol layout before it resolves;
+      // restore afterwards so that layout loading cannot overwrite the user's
+      // just-captured historical window.
       await this.connectStream();
+      if (
+        viewportSequence === this.timeframeViewportSequence &&
+        !this.destroyed &&
+        this.state.symbol === previousSymbol &&
+        this.state.timeframe === tf &&
+        this.state.connectionState === 'connected'
+      ) {
+        this.restoreTimeframeViewport(visibleTimeRange, tf);
+      }
       return;
     }
     this.chart.setDataTimeframe(tf);
-    if (this.options.resampleTimeframes === false) return;
+    if (this.options.resampleTimeframes === false) {
+      if (viewportSequence === this.timeframeViewportSequence && !this.destroyed && this.state.symbol === previousSymbol) {
+        this.restoreTimeframeViewport(visibleTimeRange, tf);
+      }
+      return;
+    }
     // Static data: aggregate the base series locally. Lazily adopt whatever is
     // currently on the chart as the base if the host fed it via getChart().
     if (!this.baseSeries) {
@@ -2245,6 +2310,14 @@ export class ChartWidget {
       }
     }
     await this.switchLocalTimeframe();
+    if (
+      viewportSequence === this.timeframeViewportSequence &&
+      !this.destroyed &&
+      this.state.symbol === previousSymbol &&
+      this.state.timeframe === tf
+    ) {
+      this.restoreTimeframeViewport(visibleTimeRange, tf);
+    }
   }
 
   setTheme(theme: import('@tradecanvas/commons').ThemeName | Theme): void {

@@ -10,6 +10,8 @@ import type { DataAdapter, DataFeed, OHLCBar, StreamConfig } from '@tradecanvas/
 class FakeChart {
   static last: FakeChart;
   data: OHLCBar[] = [];
+  visibleTimeRange: { from: number; to: number } | null = null;
+  restoredRanges: { from: number; to: number }[] = [];
   connects: { config: StreamConfig; resolve: (outcome: OHLCBar[] | 'failed' | 'superseded') => void }[] = [];
   private listeners = new Map<string, Set<(e: { payload: unknown }) => void>>();
 
@@ -34,6 +36,15 @@ class FakeChart {
 
   getData(): OHLCBar[] {
     return this.data;
+  }
+
+  getVisibleTimeRange(): { from: number; to: number } | null {
+    return this.visibleTimeRange;
+  }
+
+  setVisibleRange(from: number, to: number): void {
+    this.visibleTimeRange = { from, to };
+    this.restoredRanges.push({ from, to });
   }
 
   setData(data: OHLCBar[]): void {
@@ -114,6 +125,40 @@ describe('ChartWidget loading state — live adapter', () => {
     FakeChart.last.connects[0].resolve(bars(10));
     await vi.advanceTimersByTimeAsync(0);
     expect(visible()).toBe(false);
+  });
+
+  it('loads enough history and restores the old time window after the new layout is applied', async () => {
+    const chart = FakeChart.last;
+    chart.connects[0].resolve(bars(100));
+    await vi.advanceTimersByTimeAsync(0);
+    chart.data[chart.data.length - 1] = { ...chart.data[chart.data.length - 1], time: 31_536_000_000 };
+    chart.visibleTimeRange = { from: 0, to: 300_000 };
+
+    const pending = widget.setTimeframe('1h');
+    expect(chart.connects[1].config.historyLimit).toBe(8_840);
+    expect(chart.restoredRanges).toEqual([]);
+
+    chart.connects[1].resolve(bars(100));
+    await pending;
+
+    expect(chart.restoredRanges).toEqual([{ from: 0, to: 300_000 }]);
+  });
+
+  it('does not apply a stale viewport when a second timeframe switch wins', async () => {
+    const chart = FakeChart.last;
+    chart.connects[0].resolve(bars(100));
+    await vi.advanceTimersByTimeAsync(0);
+    chart.visibleTimeRange = { from: 60_000, to: 300_000 };
+
+    const first = widget.setTimeframe('1h');
+    const second = widget.setTimeframe('4h');
+    chart.connects[1].resolve(bars(100));
+    await first;
+    expect(chart.restoredRanges).toEqual([]);
+
+    chart.connects[2].resolve(bars(100));
+    await second;
+    expect(chart.restoredRanges).toEqual([{ from: 60_000, to: 300_000 }]);
   });
 
   it('a fast switch never shows the veil; a slow one does', async () => {
@@ -197,6 +242,16 @@ describe('ChartWidget loading state — static data', () => {
     expect(visible()).toBe(true);
     widget.setData([]);
     expect(visible()).toBe(false);
+  });
+
+  it('keeps the same time window when static bars are resampled to another timeframe', async () => {
+    widget.setData(bars(600));
+    const chart = FakeChart.last;
+    chart.visibleTimeRange = { from: 60_000, to: 300_000 };
+
+    await widget.setTimeframe('5m');
+
+    expect(chart.restoredRanges).toEqual([{ from: 60_000, to: 300_000 }]);
   });
 
   it('veils a large local timeframe switch and always clears it', async () => {
