@@ -11,7 +11,7 @@ import type {
   OHLCBar,
   AnchorPoint,
 } from '@tradecanvas/commons';
-import { resolveDrawingOptions, newDrawingOptions, savedDrawingOptions, sanitizeDrawingOptions } from '@tradecanvas/commons';
+import { resolveDrawingOptions, newDrawingOptions, savedDrawingOptions, sanitizeDrawingOptions, sanitizeDrawingStyle } from '@tradecanvas/commons';
 import { priceToY, timeToX, xToTime, yToPrice } from '../viewport/ScaleMapping.js';
 import type { UndoRedoManager, UndoableAction } from '../features/UndoRedoManager.js';
 import {
@@ -165,6 +165,8 @@ export class DrawingManager {
   private toolAllowed: (type: DrawingToolType) => boolean = () => true;
   /** Options new drawings of a tool start with ("save as default"). */
   private toolDefaults = new Map<DrawingToolType, DrawingOptions>();
+  /** Edited styles that new drawings of the same tool should inherit. */
+  private toolStyleDefaults = new Map<DrawingToolType, Partial<DrawingStyle>>();
   /** Drawings being edited (a settings dialog), with their state when the edit began. */
   private edits = new Map<string, DrawingState>();
   /** Undo actions gathered by `batchUndo`, pushed as one step when it ends. */
@@ -1304,6 +1306,19 @@ export class DrawingManager {
     return cloneOptions(this.toolDefaults.get(type) ?? {});
   }
 
+  /** Remember the reusable visual style for new drawings of this tool. */
+  setToolStyleDefaults(type: DrawingToolType, style: Partial<DrawingStyle> | null): void {
+    const clean = style ? sanitizeDrawingStyle(style) : {};
+    // Text belongs to an individual drawing, not the reusable look of its tool.
+    delete clean.text;
+    if (Object.keys(clean).length > 0) this.toolStyleDefaults.set(type, clean);
+    else this.toolStyleDefaults.delete(type);
+  }
+
+  getToolStyleDefaults(type: DrawingToolType): Partial<DrawingStyle> {
+    return structuredClone(this.toolStyleDefaults.get(type) ?? {});
+  }
+
   /** Every option of a drawing, its tool's defaults filled in; empty for an unknown drawing. */
   getDrawingOptions(id: string): DrawingOptions {
     const drawing = this.drawings.find((d) => d.id === id);
@@ -1406,7 +1421,7 @@ export class DrawingManager {
       type: state.type,
       // A screen drawing's points are shares of the plot: a time and a price given for one land on its edges.
       anchors: this.onScreen(state.type) ? clampScreenPoints(state.anchors) : state.anchors.map((a) => ({ ...a })),
-      style: { ...this.activeStyle, ...state.style },
+      style: { ...this.activeStyle, ...(this.toolStyleDefaults.get(state.type) ?? {}), ...state.style },
       visible: state.visible ?? true,
       locked: state.locked ?? false,
       options: this.initialOptions(state.type, state.options),
