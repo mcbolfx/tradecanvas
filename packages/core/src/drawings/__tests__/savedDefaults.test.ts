@@ -64,6 +64,26 @@ describe('a default that changed, and the drawings saved before it', () => {
     manager.setDrawings([saved('trendLine', [A, B])]);
     expect(manager.getDrawings()[0].options).toBeUndefined();
   });
+
+  it('reuses an edited style for later drawings of the same tool only', () => {
+    const manager = managerWithTools();
+    manager.setToolStyleDefaults('trendLine', {
+      color: '#ff0000', lineWidth: 3, lineStyle: 'dashed', text: 'do not copy this text'
+    });
+
+    const editedTool = manager.addDrawing({ type: 'trendLine', anchors: [A, B] });
+    const otherTool = manager.addDrawing({ type: 'horizontalLine', anchors: [A] });
+    const explicitStyle = manager.addDrawing({
+      type: 'trendLine', anchors: [B, C], style: { color: '#00ff00' }
+    });
+
+    expect(manager.getDrawings().find((d) => d.id === editedTool)!.style).toMatchObject({
+      color: '#ff0000', lineWidth: 3, lineStyle: 'dashed'
+    });
+    expect(manager.getDrawings().find((d) => d.id === editedTool)!.style.text).toBeUndefined();
+    expect(manager.getDrawings().find((d) => d.id === otherTool)!.style.color).toBe(STYLE.color);
+    expect(manager.getDrawings().find((d) => d.id === explicitStyle)!.style.color).toBe('#00ff00');
+  });
 });
 
 describe('a level line on the axes', () => {
