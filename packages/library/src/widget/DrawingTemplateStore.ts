@@ -120,10 +120,6 @@ export class DrawingTemplateStore {
 }
 
 /**
- * The options each drawing tool starts with ("save as default"), persisted to
- * a key-value store. Values are checked by the chart when they are applied.
- */
-/**
  * The options and visual style a drawing tool starts with. The reader accepts
  * the original options-only format so existing users keep their saved defaults.
  */
