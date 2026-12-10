@@ -4,6 +4,24 @@ import { Viewport } from '../Viewport.js';
 const bars = Array.from({ length: 300 }, (_, i) => ({ time: i * 60_000, open: 100 + i, high: 103 + i, low: 98 + i, close: 101 + i, volume: 10 }));
 
 describe('a viewport put back as it was', () => {
+  it('restores a time anchor at the same plot coordinate and keeps the zoom', () => {
+    const viewport = new Viewport(800, 400);
+    viewport.updateData(bars, true);
+    viewport.setBarSlot(12);
+    viewport.scrollBy(-900);
+    const before = viewport.getState();
+    const slotWidth = before.barWidth + before.barSpacing;
+    const anchorX = before.chartRect.width * 0.5;
+    const anchorIndex = (before.offset + anchorX - before.barWidth / 2) / slotWidth;
+
+    viewport.updateData(bars, true);
+    viewport.setBarSlotAt(slotWidth, anchorIndex, anchorX);
+
+    const after = viewport.getState();
+    expect(after.barWidth + after.barSpacing).toBeCloseTo(slotWidth, 5);
+    expect((after.offset + anchorX - after.barWidth / 2) / (after.barWidth + after.barSpacing)).toBeCloseTo(anchorIndex, 5);
+  });
+
   it('is the page’s again after a frame laid out at another size', () => {
     const viewport = new Viewport(800, 400);
     viewport.updateData(bars, true);
