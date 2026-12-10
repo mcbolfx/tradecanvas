@@ -4294,6 +4294,48 @@ export class Chart {
   }
 
   /**
+   * Capture the time under the horizontal centre of the plot, its relative
+   * screen position, and the current bar-slot width. This is stable across
+   * timeframe changes even when the target series has a different bar count.
+   */
+  getViewportAnchor(): { time: number; xRatio: number; slotWidth: number } | null {
+    const data = this.getDisplayData();
+    if (data.length === 0) return null;
+    const state = this.viewport.getState();
+    const slotWidth = state.barWidth + state.barSpacing;
+    if (slotWidth <= 0 || state.chartRect.width <= 0) return null;
+    const xRatio = 0.5;
+    const plotX = state.chartRect.width * xRatio;
+    const position = (state.offset + plotX - state.barWidth / 2) / slotWidth;
+    const left = Math.max(0, Math.min(data.length - 1, Math.floor(position)));
+    const right = Math.max(0, Math.min(data.length - 1, Math.ceil(position)));
+    const fraction = Math.max(0, Math.min(1, position - Math.floor(position)));
+    const leftTime = Number(data[left].time);
+    const rightTime = Number(data[right].time);
+    if (!Number.isFinite(leftTime) || !Number.isFinite(rightTime)) return null;
+    return {
+      time: leftTime + (rightTime - leftTime) * fraction,
+      xRatio,
+      slotWidth,
+    };
+  }
+
+  /**
+   * Put the captured timestamp back under the same plot coordinate, keeping
+   * the prior zoom. The viewport clamps only when the new series lacks enough
+   * loaded bars to reproduce the exact historical view.
+   */
+  restoreViewportAnchor(anchor: { time: number; xRatio: number; slotWidth: number }): void {
+    if (!Number.isFinite(anchor.time) || !Number.isFinite(anchor.xRatio) || !Number.isFinite(anchor.slotWidth)) return;
+    const data = this.getDisplayData();
+    if (data.length === 0) return;
+    const state = this.viewport.getState();
+    const index = timestampToBarIndex(anchor.time, data);
+    this.viewport.setBarSlotAt(anchor.slotWidth, index, state.chartRect.width * anchor.xRatio);
+    this.updateViewportAndRender();
+  }
+
+  /**
    * The times of the first and last bars on screen, in the bars' own unit:
    * of the series drawn (a Renko chart's bricks, not the bars under them).
    * Null without data.
