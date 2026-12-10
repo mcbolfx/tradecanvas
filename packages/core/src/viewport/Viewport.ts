@@ -375,6 +375,21 @@ export class Viewport {
     this.invalidate();
   }
 
+  /**
+   * Restore a time-anchored horizontal view after replacing the series.
+   * Unlike zoomToBarRange, this keeps the requested slot width and places the
+   * anchor bar at the same plot pixel instead of fitting the new range edge to edge.
+   */
+  setBarSlotAt(px: number, barIndex: number, x: number): void {
+    if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(barIndex) || !Number.isFinite(x)) return;
+    this.applyUnit(clamp(px, this.minUnit(), this.maxUnit()));
+    const unit = this.state.barWidth + this.state.barSpacing;
+    this.state.offset = barIndex * unit + this.state.barWidth / 2 - x;
+    this.clampOffset();
+    this.updateVisibleRange();
+    this.invalidate();
+  }
+
   private maxUnit(): number {
     return this.wideSlot ?? this.unitOf(this.maxBarWidth);
   }
