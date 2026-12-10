@@ -2244,31 +2244,19 @@ export class ChartWidget {
     return Math.max(this.baseHistoryLimit, Math.min(400_000, Math.max(5_000, required)));
   }
 
-  /** Restore only when the new timeframe really has bars on both sides of the saved window. */
+  /** Restore the timestamp under the same screen coordinate and preserve the prior zoom. */
   private restoreTimeframeViewport(
-    range: { from: number; to: number } | null,
-    timeframe: TimeFrame,
+    anchor: { time: number; xRatio: number; slotWidth: number } | null,
   ): void {
-    if (!range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) return;
-    const frameMs = timeframeToMs(timeframe);
-    if (!Number.isFinite(frameMs) || frameMs <= 0) return;
-    const data = this.chart.getData();
-    if (data.length === 0) return;
-    const first = Number(data[0].time);
-    const last = Number(data[data.length - 1].time);
-    const start = Math.min(range.from, range.to);
-    const end = Math.max(range.from, range.to);
-    if (!Number.isFinite(first) || !Number.isFinite(last)) return;
-    // Do not clamp an uncovered historical window to the first loaded candle:
-    // that would look like a successful restore but still move the user.
-    if (first > start + frameMs || last < end - frameMs) return;
-    this.chart.setVisibleRange(range.from, range.to);
+    if (!anchor) return;
+    this.chart.restoreViewportAnchor(anchor);
   }
 
   private async switchTimeframe(tf: TimeFrame): Promise<void> {
     const viewportSequence = ++this.timeframeViewportSequence;
     const previousSymbol = this.state.symbol;
     const visibleTimeRange = this.chart.getVisibleTimeRange();
+    const viewportAnchor = this.chart.getViewportAnchor();
     this.options.historyLimit = this.timeframeViewportHistoryLimit(visibleTimeRange, tf);
 
     this.state = { ...this.state, timeframe: tf };
@@ -2289,14 +2277,14 @@ export class ChartWidget {
         this.state.timeframe === tf &&
         this.state.connectionState === 'connected'
       ) {
-        this.restoreTimeframeViewport(visibleTimeRange, tf);
+        this.restoreTimeframeViewport(viewportAnchor);
       }
       return;
     }
     this.chart.setDataTimeframe(tf);
     if (this.options.resampleTimeframes === false) {
       if (viewportSequence === this.timeframeViewportSequence && !this.destroyed && this.state.symbol === previousSymbol) {
-        this.restoreTimeframeViewport(visibleTimeRange, tf);
+        this.restoreTimeframeViewport(viewportAnchor);
       }
       return;
     }
@@ -2316,7 +2304,7 @@ export class ChartWidget {
       this.state.symbol === previousSymbol &&
       this.state.timeframe === tf
     ) {
-      this.restoreTimeframeViewport(visibleTimeRange, tf);
+      this.restoreTimeframeViewport(viewportAnchor);
     }
   }
 
