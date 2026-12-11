@@ -257,6 +257,23 @@ describe('Chart history paging, edge cases', () => {
     expect(centreTime()).toBe(shown);
   });
 
+  it('keeps the horizontal view when a gap snapshot arrives while the viewport is away from the live edge', async () => {
+    const adapter = fakeAdapter(false);
+    await chart.connect({ adapter, symbol: 'BTCUSDT', timeframe: '1h', historyLimit: 200 });
+    // Navigate by time without changing the follow-live preference. The
+    // visible range is historical even though auto-scroll remains enabled.
+    chart.goToTime(T0 + 1050 * HOUR);
+    const shown = centreTime();
+    expect(vs().offset).toBeLessThan(200 * (vs().barWidth + vs().barSpacing));
+
+    (chart as unknown as { streamManager: { emit(type: string, bars: OHLCBar[]): void } })
+      .streamManager.emit('snapshot', hourly(1500, 200));
+
+    expect(chart.getData()).toHaveLength(200);
+    expect(chart.getData()[0].time).toBe(T0 + 1000 * HOUR);
+    expect(centreTime()).toBe(shown);
+  });
+
   it('starts over when the reconnect’s bars leave a gap after the old ones', async () => {
     const adapter = fakeAdapter(false);
     await chart.connect({ adapter, symbol: 'BTCUSDT', timeframe: '1h', historyLimit: 200 });
