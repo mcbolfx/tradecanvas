@@ -1463,7 +1463,11 @@ export class Chart {
       // the user has panned away from live, keep the historical bars and
       // their viewport instead of replacing the chart and snapping to the
       // newest snapshot. Incoming live bars continue through the stream.
-      if (!this.autoScrollOnNewBar) return;
+      // Follow the replacement snapshot only when the viewport is actually
+      // at the live edge. The preference can remain enabled after navigation
+      // APIs or keyboard scrolling, so checking the preference alone can
+      // unexpectedly snap a historical view to the newest bars.
+      if (!follow) return;
       this.setData(bars);
       return;
     }
