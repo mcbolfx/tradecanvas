@@ -2,6 +2,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { ChartOptions, OHLCBar, TimeFrame } from '@tradecanvas/commons';
 
+/** jsdom does not implement matchMedia, which the responsive toolbar reads. */
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  writable: true,
+  value: vi.fn().mockImplementation((media: string) => ({
+    matches: false,
+    media,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false),
+  })),
+});
+
 /** Stand-in for the canvas-backed Chart: the data it is given, the ranges it is asked for. */
 class FakeChart {
   static last: FakeChart;
